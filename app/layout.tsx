@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Echo · Screening de salud por voz",
+  title: "Echo · Voice-based health screening",
   description:
-    "Screening de salud mental, cognitiva y respiratoria en 30 segundos de voz.",
+    "Mental, cognitive and respiratory health screening from 30 seconds of voice.",
 };
 
 export default function RootLayout({
@@ -25,7 +25,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="es"
+      lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
     >
       <body className="min-h-full flex flex-col bg-echo">{children}</body>

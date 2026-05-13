@@ -65,16 +65,16 @@ const DEMO_AUDIO_PATH = "/demo-audio.mp3";
 const MODEL_LABEL = "GPT-4o + Whisper + Meyda";
 
 const ANALYZING_STEPS = [
-  "Procesando audio...",
-  "Extrayendo biomarcadores acústicos...",
-  "Generando reporte...",
+  "Processing audio...",
+  "Extracting acoustic biomarkers...",
+  "Generating report...",
 ];
 
 const ANALYZING_STEPS_WITH_WHISPER = [
-  "Procesando audio...",
-  "Transcribiendo con Whisper...",
-  "Extrayendo biomarcadores acústicos...",
-  "Generando reporte...",
+  "Processing audio...",
+  "Transcribing with Whisper...",
+  "Extracting acoustic biomarkers...",
+  "Generating report...",
 ];
 
 interface MeydaAccCopy {
@@ -265,19 +265,19 @@ export default function Home() {
         displayStream.getVideoTracks().forEach((t) => t.stop());
         sysStream = new MediaStream(audioTracks);
         console.info(
-          "[echo] Audio del sistema capturado:",
+          "[echo] System audio captured:",
           audioTracks.map((t) => t.label)
         );
       } else {
         // User shared but didn't tick audio. Stop everything, continue with mic only.
         displayStream.getTracks().forEach((t) => t.stop());
         console.info(
-          "[echo] No se compartió audio del sistema (no tildaron 'Compartir audio'). Sigo con mic solo."
+          "[echo] System audio not shared (didn't tick 'Share audio'). Continuing with mic only."
         );
       }
     } catch (e) {
       // User cancelled the dialog or something blocked it. That's fine — continue with mic.
-      console.info("[echo] Sin captura de sistema (cancelado o no disponible). Sigo con mic.", e);
+      console.info("[echo] No system capture (cancelled or unavailable). Continuing with mic.", e);
       sysStream = null;
     }
 
@@ -292,16 +292,16 @@ export default function Home() {
           autoGainControl: false,
         },
       });
-      console.info("[echo] Mic abierto sin echoCancellation.");
+      console.info("[echo] Mic opened without echoCancellation.");
     } catch (e) {
-      console.warn("[echo] No se pudo abrir el micrófono:", e);
+      console.warn("[echo] Could not open the microphone:", e);
       micStream = null;
     }
 
     // Step 3: if neither opened, bail with a demo escape.
     if (!micStream && !sysStream) {
       setMicError(
-        "No detectamos audio (ni mic ni sistema). Probá con audio de demo."
+        "No audio detected (neither mic nor system). Try the demo audio."
       );
       setStage("mic-error");
       return;
@@ -371,7 +371,7 @@ export default function Home() {
         recorderStream = dest.stream;
         active = "mic-only";
         if (mode === "system") {
-          warning = "No detectamos audio del sistema, capturando solo tu mic.";
+          warning = "No system audio detected, capturing only your mic.";
         }
       } else {
         const boost = audioCtx.createGain();
@@ -382,7 +382,7 @@ export default function Home() {
         boost.connect(dest);
         recorderStream = dest.stream;
         active = "system-only";
-        warning = "No detectamos micrófono, capturando solo audio del sistema.";
+        warning = "No microphone detected, capturing only system audio.";
       }
 
       // CRITICAL FIX for Linux Chrome: getDisplayMedia audio sometimes won't
@@ -470,7 +470,7 @@ export default function Home() {
       const message =
         e instanceof Error
           ? e.message
-          : "No pude inicializar el procesamiento de audio.";
+          : "Could not initialize audio processing.";
       setMicError(message);
       setStage("mic-error");
       cleanupRecording();
@@ -497,7 +497,7 @@ export default function Home() {
       const fileRes = await fetch(DEMO_AUDIO_PATH);
       if (!fileRes.ok) {
         throw new Error(
-          `No encontré el audio de demo en ${DEMO_AUDIO_PATH}. Subí el archivo a /public.`
+          `Demo audio not found at ${DEMO_AUDIO_PATH}. Upload the file to /public.`
         );
       }
       const blob = await fileRes.blob();
@@ -519,7 +519,7 @@ export default function Home() {
           () =>
             reject(
               new Error(
-                "No pude decodificar el audio de demo. ¿Es un archivo de audio válido?"
+                "Could not decode the demo audio. Is it a valid audio file?"
               )
             ),
           { once: true }
@@ -590,7 +590,7 @@ export default function Home() {
       const message =
         e instanceof Error
           ? e.message
-          : "No pude cargar el audio de demo.";
+          : "Could not load the demo audio.";
       setMicError(message);
       setStage("mic-error");
       cleanupRecording();
@@ -704,7 +704,7 @@ export default function Home() {
     let whisperTranscript = "";
 
     console.info(
-      "[echo] Enviando a /api/transcribe — blob:",
+      "[echo] Sending to /api/transcribe — blob:",
       `${(blob.size / 1024).toFixed(1)} KB`,
       "type:",
       blob.type,
@@ -726,13 +726,13 @@ export default function Home() {
         const msg =
           "error" in json && json.error
             ? json.error
-            : `Error ${res.status} en la transcripción.`;
+            : `Error ${res.status} during transcription.`;
         throw new Error(msg);
       }
       whisperTranscript = "transcript" in json ? json.transcript : "";
       console.info(
-        "[echo] Whisper devolvió:",
-        whisperTranscript ? `"${whisperTranscript.slice(0, 80)}..."` : "(VACÍO)"
+        "[echo] Whisper returned:",
+        whisperTranscript ? `"${whisperTranscript.slice(0, 80)}..."` : "(EMPTY)"
       );
 
       // Fallback: if Whisper returned empty but Web Speech captured something
@@ -740,14 +740,14 @@ export default function Home() {
       // getDisplayMedia returns a silent audio track for non-tab captures.
       if (!whisperTranscript.trim() && finalTranscriptRef.current.trim()) {
         console.info(
-          "[echo] Whisper vacío — usando transcript de Web Speech del mic como fallback."
+          "[echo] Whisper empty — using Web Speech transcript from the mic as fallback."
         );
         whisperTranscript = finalTranscriptRef.current.trim();
       }
     } catch (e) {
       cleanupAnalyzingSteps();
       const message =
-        e instanceof Error ? e.message : "Error en la transcripción.";
+        e instanceof Error ? e.message : "Transcription error.";
       setAnalyzeError(message);
       setStage("analyze-error");
       // Save partial features so retry doesn't need a new recording.
@@ -789,18 +789,18 @@ export default function Home() {
         const msg =
           "error" in json && json.error
             ? json.error
-            : `Error ${res.status} llamando al modelo.`;
+            : `Error ${res.status} calling the model.`;
         throw new Error(msg);
       }
 
       cleanupAnalyzingSteps();
       const ts = new Date();
       console.group(
-        `[echo] /api/analyze respuesta @ ${ts.toLocaleTimeString("es-ES")}`
+        `[echo] /api/analyze response @ ${ts.toLocaleTimeString("en-US")}`
       );
-      console.log("Features enviadas:", featuresArg);
-      console.log("Transcript enviado:", transcriptArg);
-      console.log("Respuesta GPT-5-mini:", json);
+      console.log("Features sent:", featuresArg);
+      console.log("Transcript sent:", transcriptArg);
+      console.log("GPT-5-mini response:", json);
       console.groupEnd();
       setResult(json as AnalysisResult);
       setAnalyzedAt(ts);
@@ -808,7 +808,7 @@ export default function Home() {
     } catch (e) {
       cleanupAnalyzingSteps();
       const message =
-        e instanceof Error ? e.message : "Error inesperado al analizar.";
+        e instanceof Error ? e.message : "Unexpected error during analysis.";
       setAnalyzeError(message);
       setStage("analyze-error");
     }
@@ -848,9 +848,9 @@ export default function Home() {
 
   function handleSaveProfile() {
     if (!result || !features) return;
-    const defaultLabel = captureMode === "system" ? "Doctora" : "Mi perfil";
+    const defaultLabel = captureMode === "system" ? "Doctor" : "My profile";
     const label =
-      window.prompt("¿Cómo querés llamar a este perfil?", defaultLabel) ||
+      window.prompt("What do you want to call this profile?", defaultLabel) ||
       defaultLabel;
     const profile: SavedProfile = {
       label,
@@ -863,7 +863,7 @@ export default function Home() {
       localStorage.setItem(SAVED_PROFILE_KEY, JSON.stringify(profile));
       setSavedProfile(profile);
     } catch (e) {
-      console.error("No se pudo guardar perfil:", e);
+      console.error("Could not save profile:", e);
     }
   }
 
@@ -887,12 +887,12 @@ export default function Home() {
           </div>
           <span className="text-xl font-semibold tracking-tight">Echo</span>
           <span className="hidden sm:inline text-xs text-zinc-500 ml-3 border-l border-zinc-800 pl-3">
-            Screening de salud por voz
+            Voice-based health screening
           </span>
         </div>
         <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-zinc-400">
           <ShieldCheck className="h-3.5 w-3.5 text-cyan-400" />
-          30 segundos · Sin hardware
+          30 seconds · No hardware
         </span>
       </header>
 
@@ -938,28 +938,28 @@ export default function Home() {
         )}
         {stage === "mic-error" && (
           <ErrorView
-            title="No pudimos grabar"
-            message={micError ?? "Algo salió mal."}
-            actionLabel="Usar audio de demo"
+            title="We couldn't record"
+            message={micError ?? "Something went wrong."}
+            actionLabel="Use demo audio"
             onAction={handleStartDemoAudio}
-            secondaryLabel="Volver"
+            secondaryLabel="Back"
             onSecondary={handleReset}
           />
         )}
         {stage === "analyze-error" && (
           <ErrorView
-            title="No pudimos generar el reporte"
-            message={analyzeError ?? "Error desconocido."}
-            actionLabel="Reintentar análisis"
+            title="We couldn't generate the report"
+            message={analyzeError ?? "Unknown error."}
+            actionLabel="Retry analysis"
             onAction={handleRetryAnalyze}
-            secondaryLabel="Volver a empezar"
+            secondaryLabel="Start over"
             onSecondary={handleReset}
           />
         )}
       </section>
 
       <footer className="w-full max-w-6xl px-6 py-6 text-center text-xs text-zinc-600">
-        Echo es una herramienta de screening, no de diagnóstico clínico.
+        Echo is a screening tool, not a clinical diagnosis.
       </footer>
     </main>
   );
@@ -978,15 +978,15 @@ function IdleView({
     <div className="flex flex-col items-center text-center max-w-2xl mx-auto">
       <span className="inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/60 px-3 py-1 text-xs text-zinc-400 mb-6">
         <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
-        Beta · Disponible en español
+        Beta · Available in English
       </span>
       <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight text-zinc-50 mb-4">
-        Tu voz revela más de lo que crees
+        Your voice reveals more than you think
       </h1>
       <p className="text-zinc-400 text-base sm:text-lg max-w-xl mb-10 leading-relaxed">
-        Habla 30 segundos sobre cualquier tema. Echo analiza biomarcadores
-        acústicos y devuelve un reporte de tu bienestar mental, respiratorio y
-        cognitivo.
+        Speak for 30 seconds about anything. Echo analyzes acoustic biomarkers
+        and returns a report on your mental, respiratory and cognitive
+        wellbeing.
       </p>
       <Button
         size="xl"
@@ -994,29 +994,29 @@ function IdleView({
         className="echo-pulse rounded-full px-12"
       >
         <Mic className="h-6 w-6" />
-        Hablar 30 segundos
+        Speak for 30 seconds
       </Button>
       <p className="text-xs text-zinc-500 mt-6 max-w-md mx-auto">
-        Captura tu mic <span className="text-zinc-400">+</span> audio del sistema
-        (Meet, Zoom, YouTube). Si compartís audio en el diálogo del navegador,
-        Echo también procesa la voz que sale por tus parlantes.
+        Captures your mic <span className="text-zinc-400">+</span> system audio
+        (Meet, Zoom, YouTube). If you share audio in the browser dialog, Echo
+        will also process the voice coming through your speakers.
       </p>
 
       {savedProfile && (
         <div className="mt-10 w-full max-w-md flex items-center justify-between rounded-lg border border-cyan-500/20 bg-cyan-500/5 px-4 py-3">
           <div className="text-left">
             <p className="text-xs text-cyan-300 font-medium">
-              Perfil guardado
+              Saved profile
             </p>
             <p className="text-sm text-zinc-200">
-              {savedProfile.label} · listo para comparar
+              {savedProfile.label} · ready to compare
             </p>
           </div>
           <button
             type="button"
             onClick={onClearSaved}
             className="text-zinc-500 hover:text-rose-300 transition-colors p-1"
-            aria-label="Borrar perfil guardado"
+            aria-label="Delete saved profile"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -1051,10 +1051,10 @@ function RecordingView({
           <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
           <span className="text-sm uppercase tracking-widest text-zinc-400">
             {mode === "system"
-              ? "Capturando audio"
+              ? "Capturing audio"
               : mode === "demo"
-              ? "Reproduciendo audio de demo"
-              : "Grabando"}
+              ? "Playing demo audio"
+              : "Recording"}
           </span>
         </div>
         <CaptureBadge activeCapture={activeCapture} captureMode={mode} />
@@ -1079,7 +1079,7 @@ function RecordingView({
       {interimTranscript ? (
         <div className="mt-6 w-full max-w-xl rounded-xl border border-zinc-800 bg-zinc-900/40 px-5 py-4 min-h-[3.5rem]">
           <p className="text-[10px] uppercase tracking-widest text-cyan-400 font-semibold mb-2">
-            Transcripción en vivo
+            Live transcript
           </p>
           <p className="text-sm text-zinc-200 italic leading-relaxed">
             &ldquo;{interimTranscript}&rdquo;
@@ -1087,17 +1087,17 @@ function RecordingView({
         </div>
       ) : mode === "system" ? (
         <p className="text-zinc-500 text-sm mt-6 max-w-md">
-          Cualquier voz que esté sonando en parlantes/auriculares y en tu mic
-          quedará registrada. La transcripción aparece a medida que se detecte.
+          Any voice playing through speakers/headphones and through your mic
+          will be captured. The transcript appears as soon as it's detected.
         </p>
       ) : (
         <p className="text-zinc-500 text-sm mt-6 max-w-md">
-          Cuéntanos cómo estuvo tu día, qué te preocupa o qué te emociona. No
-          hay respuestas correctas.
+          Tell us how your day went, what you're worried about, or what you're
+          excited about. There are no right answers.
         </p>
       )}
       <Button variant="ghost" onClick={onStop} className="mt-6">
-        Detener ahora
+        Stop now
       </Button>
     </div>
   );
@@ -1116,7 +1116,7 @@ function AnalyzingView({
         <Loader2 className="h-20 w-20 text-cyan-400 animate-spin" />
       </div>
       <h2 className="text-2xl font-semibold text-zinc-100 mb-6">
-        Analizando tu voz
+        Analyzing your voice
       </h2>
       <ul className="space-y-2 text-sm">
         {steps.map((step, i) => {
@@ -1183,7 +1183,7 @@ function ResultView({
       <ComparisonView
         current={{
           label:
-            captureMode === "system" ? "Captura mic + sistema" : "Sesión actual",
+            captureMode === "system" ? "Mic + system capture" : "Current session",
           result,
           features,
           transcript,
@@ -1201,16 +1201,16 @@ function ResultView({
       <div className="text-center max-w-2xl">
         <div className="flex items-center justify-center gap-2 mb-2 flex-wrap">
           <p className="text-xs uppercase tracking-widest text-cyan-400">
-            Reporte listo
+            Report ready
           </p>
           <CaptureBadge activeCapture={activeCapture} captureMode={captureMode} />
         </div>
         <h2 className="text-3xl sm:text-4xl font-semibold text-zinc-50 mb-3">
-          Esto detectamos en la voz
+          What we detected in the voice
         </h2>
         <p className="text-zinc-400 text-sm">
-          Resultados aproximados de screening. No reemplazan una valoración
-          profesional.
+          Approximate screening results. They do not replace a professional
+          assessment.
         </p>
       </div>
 
@@ -1231,10 +1231,10 @@ function ResultView({
             </div>
             <div>
               <p className="text-sm font-medium text-zinc-100">
-                Reproducir tu grabación
+                Play your recording
               </p>
               <p className="text-xs text-zinc-500 mt-0.5">
-                Escuchá exactamente lo que se analizó.
+                Listen to exactly what was analyzed.
               </p>
             </div>
           </div>
@@ -1258,8 +1258,8 @@ function ResultView({
           <Quote className="h-4 w-4 text-cyan-400" />
           <p className="text-xs uppercase tracking-widest text-zinc-500 font-medium">
             {captureMode === "system"
-              ? "Lo que se dijo (Whisper)"
-              : "Lo que dijiste"}
+              ? "What was said (Whisper)"
+              : "What you said"}
           </p>
         </div>
         {transcript ? (
@@ -1269,7 +1269,7 @@ function ResultView({
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-amber-300/90">
-              No detectamos voz en el audio capturado.
+              No voice detected in the captured audio.
             </p>
             <div className="text-xs font-mono text-zinc-500 bg-zinc-950/60 rounded-md px-3 py-2 border border-zinc-800/60">
               <span className="text-zinc-400">Energy mean:</span>{" "}
@@ -1287,22 +1287,22 @@ function ResultView({
               {features.energy_mean < 0.02 && (
                 <span className="text-rose-400/70">
                   {" "}
-                  (señal casi nula → fue silencio)
+                  (signal near zero → it was silence)
                 </span>
               )}
               {features.energy_mean >= 0.02 && features.energy_mean < 0.05 && (
                 <span className="text-amber-400/70">
                   {" "}
-                  (señal muy baja → subí el volumen)
+                  (signal very low → raise the volume)
                 </span>
               )}
             </div>
             <p className="text-xs text-zinc-500 leading-relaxed">
               {features.energy_mean < 0.02
                 ? captureMode === "system"
-                  ? "El audio capturado fue casi silencio. En Linux, getDisplayMedia solo trae audio real cuando elegís una PESTAÑA (no \"Pantalla\" ni \"Ventana\") Y tildás \"Compartir audio de pestaña\". Verificá también: parlantes audibles, mic no muteado."
-                  : "El mic capturó casi silencio. Hablá más cerca, verificá que no esté muteado, o subí el input gain del sistema."
-                : "Hubo señal pero ni Whisper ni Web Speech detectaron palabras. Probá hablar más fuerte y articular más claro."}
+                  ? "The captured audio was nearly silent. On Linux, getDisplayMedia only delivers real audio when you choose a TAB (not \"Screen\" or \"Window\") AND tick \"Share tab audio\". Also check: speakers audible, mic not muted."
+                  : "The mic captured near silence. Speak closer, make sure it's not muted, or raise the system input gain."
+                : "There was signal but neither Whisper nor Web Speech detected words. Try speaking louder and articulating more clearly."}
             </p>
           </div>
         )}
@@ -1311,17 +1311,17 @@ function ResultView({
       <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
         <Button variant="secondary" onClick={onSaveProfile} className="rounded-full">
           <Save className="h-4 w-4" />
-          Guardar como referencia
+          Save as reference
         </Button>
         {savedProfile && (
           <Button onClick={onToggleCompare} className="rounded-full">
             <ArrowLeftRight className="h-4 w-4" />
-            Comparar con {savedProfile.label}
+            Compare with {savedProfile.label}
           </Button>
         )}
         <Button variant="ghost" onClick={onReset} className="rounded-full">
           <RotateCcw className="h-4 w-4" />
-          Volver a empezar
+          Start over
         </Button>
       </div>
     </div>
@@ -1368,16 +1368,16 @@ function CaptureBadge({
   let tone: "cyan" | "amber" | "zinc";
 
   if (captureMode === "demo" || activeCapture === "demo") {
-    label = "Audio de demo";
+    label = "Demo audio";
     tone = "zinc";
   } else if (activeCapture === "mic-system") {
-    label = "Mic + Sistema";
+    label = "Mic + System";
     tone = "cyan";
   } else if (activeCapture === "system-only") {
-    label = "Solo sistema";
+    label = "System only";
     tone = "amber";
   } else {
-    label = "Solo mic";
+    label = "Mic only";
     tone = captureMode === "system" ? "amber" : "cyan";
   }
 
@@ -1406,32 +1406,32 @@ function ResultMetaStrip({
   durationSeconds: number;
 }) {
   const dateLabel = analyzedAt
-    ? analyzedAt.toLocaleDateString("es-ES", {
+    ? analyzedAt.toLocaleDateString("en-US", {
         day: "2-digit",
         month: "short",
       })
     : null;
   const timeLabel = analyzedAt
-    ? analyzedAt.toLocaleTimeString("es-ES", {
+    ? analyzedAt.toLocaleTimeString("en-US", {
         hour: "2-digit",
         minute: "2-digit",
       })
     : null;
-  const durationLabel = `${durationSeconds.toFixed(0).padStart(2, "0")}s de audio analizado`;
+  const durationLabel = `${durationSeconds.toFixed(0).padStart(2, "0")}s of audio analyzed`;
 
   return (
     <div className="text-[11px] text-zinc-500 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 -mt-4">
       {dateLabel && timeLabel && (
         <>
           <span>
-            Análisis del {dateLabel} · {timeLabel}
+            Analyzed on {dateLabel} · {timeLabel}
           </span>
           <span className="text-zinc-700">·</span>
         </>
       )}
       <span>{durationLabel}</span>
       <span className="text-zinc-700">·</span>
-      <span>Procesado por {MODEL_LABEL}</span>
+      <span>Processed by {MODEL_LABEL}</span>
     </div>
   );
 }

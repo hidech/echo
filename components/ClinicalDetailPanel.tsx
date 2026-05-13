@@ -15,12 +15,12 @@ interface FeatureSpec {
   reference: string;
 }
 
-// Bandas alineadas con el system prompt de /api/analyze.
-// Cada band se usa para colorear el indicador y posicionar el marcador.
+// Bands aligned with the /api/analyze system prompt.
+// Each band is used to color the indicator and position the marker.
 const FEATURES: FeatureSpec[] = [
   {
     key: "shimmer_aprox",
-    label: "Shimmer aproximado",
+    label: "Approximate shimmer",
     decimals: 3,
     bands: [
       { max: 0.04, band: "normal" },
@@ -28,11 +28,11 @@ const FEATURES: FeatureSpec[] = [
       { max: 0.18, band: "borderline" },
       { max: 1, band: "elevated" },
     ],
-    reference: "Variabilidad relativa de la amplitud frame a frame. Alto = inestabilidad fonatoria.",
+    reference: "Relative variability of amplitude frame to frame. High = phonatory instability.",
   },
   {
     key: "pause_ratio",
-    label: "Ratio de pausas",
+    label: "Pause ratio",
     unit: "%",
     decimals: 0,
     bands: [
@@ -41,11 +41,11 @@ const FEATURES: FeatureSpec[] = [
       { max: 0.45, band: "borderline" },
       { max: 1, band: "elevated" },
     ],
-    reference: "% de frames con energía bajo el umbral. Alto + speech_rate bajo → fatiga / carga cognitiva.",
+    reference: "% of frames with energy below threshold. High + low speech_rate → fatigue / cognitive load.",
   },
   {
     key: "pitch_variability_aprox",
-    label: "Variabilidad de prosodia",
+    label: "Prosody variability",
     decimals: 3,
     bands: [
       { max: 0.05, band: "elevated" },
@@ -53,12 +53,12 @@ const FEATURES: FeatureSpec[] = [
       { max: 0.20, band: "normal" },
       { max: 1, band: "normal" },
     ],
-    reference: "Variabilidad relativa del centroide espectral. Bajo = monotonía, marcador de bajo ánimo (Quatieri 2012).",
+    reference: "Relative variability of the spectral centroid. Low = monotony, marker of low mood (Quatieri 2012).",
   },
   {
     key: "speech_rate",
-    label: "Velocidad del habla",
-    unit: " pal/s",
+    label: "Speech rate",
+    unit: " w/s",
     decimals: 2,
     bands: [
       { max: 1.2, band: "elevated" },
@@ -66,11 +66,11 @@ const FEATURES: FeatureSpec[] = [
       { max: 3.0, band: "normal" },
       { max: 100, band: "normal" },
     ],
-    reference: "Palabras por segundo. < 1.2 sugiere ritmo muy lento; en combinación con pausas altas indica fatiga.",
+    reference: "Words per second. < 1.2 suggests very slow pace; combined with high pauses indicates fatigue.",
   },
   {
     key: "lexical_richness",
-    label: "Riqueza léxica",
+    label: "Lexical richness",
     decimals: 2,
     bands: [
       { max: 0.30, band: "elevated" },
@@ -78,7 +78,7 @@ const FEATURES: FeatureSpec[] = [
       { max: 0.65, band: "normal" },
       { max: 1, band: "normal" },
     ],
-    reference: "Palabras únicas / total. Marcador temprano de fluidez verbal (MIT CSAIL Framingham).",
+    reference: "Unique words / total. Early marker of verbal fluency (MIT CSAIL Framingham).",
   },
   {
     key: "spectral_flatness_mean",
@@ -90,11 +90,11 @@ const FEATURES: FeatureSpec[] = [
       { max: 0.60, band: "borderline" },
       { max: 1, band: "elevated" },
     ],
-    reference: "Cuán parecida a ruido es la voz. Alto + shimmer alto → carga respiratoria (Sonde Health 2024).",
+    reference: "How noise-like the voice is. High + high shimmer → respiratory load (Sonde Health 2024).",
   },
   {
     key: "spectral_centroid_mean",
-    label: "Centroide espectral",
+    label: "Spectral centroid",
     unit: " Hz",
     decimals: 0,
     bands: [
@@ -103,11 +103,11 @@ const FEATURES: FeatureSpec[] = [
       { max: 4000, band: "borderline" },
       { max: 8000, band: "elevated" },
     ],
-    reference: "Centro de masa del espectro. Voz humana típica 800-2500 Hz; alto + sharpness alta → tensión vocal.",
+    reference: "Center of mass of the spectrum. Typical human voice 800-2500 Hz; high + high sharpness → vocal tension.",
   },
   {
     key: "perceptual_sharpness_mean",
-    label: "Sharpness perceptual",
+    label: "Perceptual sharpness",
     decimals: 3,
     bands: [
       { max: 0.5, band: "normal" },
@@ -115,11 +115,11 @@ const FEATURES: FeatureSpec[] = [
       { max: 2.5, band: "borderline" },
       { max: 5, band: "elevated" },
     ],
-    reference: "Modelo psicoacústico (Aures). Rango Meyda típico 0-4 acum. Alto = voz percibida como afilada/tensa.",
+    reference: "Psychoacoustic model (Aures). Typical Meyda range 0-4 acum. High = voice perceived as sharp/tense.",
   },
   {
     key: "perceptual_spread_mean",
-    label: "Spread perceptual",
+    label: "Perceptual spread",
     decimals: 3,
     bands: [
       { max: 0.0001, band: "normal" },
@@ -127,11 +127,11 @@ const FEATURES: FeatureSpec[] = [
       { max: 0.005, band: "borderline" },
       { max: 0.05, band: "elevated" },
     ],
-    reference: "Dispersión perceptual de la energía espectral (Meyda). Soporte para evaluar tensión vocal.",
+    reference: "Perceptual dispersion of spectral energy (Meyda). Support for evaluating vocal tension.",
   },
   {
     key: "energy_mean",
-    label: "Energía media (RMS)",
+    label: "Mean energy (RMS)",
     decimals: 4,
     bands: [
       { max: 0.02, band: "elevated" },
@@ -139,11 +139,11 @@ const FEATURES: FeatureSpec[] = [
       { max: 0.30, band: "normal" },
       { max: 1, band: "normal" },
     ],
-    reference: "Volumen promedio de la señal. Muy bajo = mic lejos, voz baja, o silencio.",
+    reference: "Average signal level. Very low = mic far away, low voice, or silence.",
   },
   {
     key: "energy_std",
-    label: "Desviación de energía",
+    label: "Energy deviation",
     decimals: 4,
     bands: [
       { max: 0.010, band: "normal" },
@@ -151,7 +151,7 @@ const FEATURES: FeatureSpec[] = [
       { max: 0.060, band: "borderline" },
       { max: 1, band: "elevated" },
     ],
-    reference: "Variabilidad de la energía. Alto + shimmer alto → estrés vocal.",
+    reference: "Variability of energy. High + high shimmer → vocal stress.",
   },
   {
     key: "zcr_mean",
@@ -163,7 +163,7 @@ const FEATURES: FeatureSpec[] = [
       { max: 200, band: "borderline" },
       { max: 500, band: "elevated" },
     ],
-    reference: "Conteo absoluto de cruces por cero por frame de 1024 muestras (Meyda). Alto = más consonantes/ruido.",
+    reference: "Absolute zero-crossing count per 1024-sample frame (Meyda). High = more consonants/noise.",
   },
 ];
 
@@ -178,19 +178,19 @@ const BAND_STYLE: Record<Band, { dot: string; text: string; bar: string; label: 
     dot: "bg-cyan-400",
     text: "text-cyan-300",
     bar: "bg-cyan-500/60",
-    label: "atención",
+    label: "attention",
   },
   elevated: {
     dot: "bg-amber-400",
     text: "text-amber-300",
     bar: "bg-amber-500/60",
-    label: "elevado",
+    label: "elevated",
   },
   extreme: {
     dot: "bg-rose-400",
     text: "text-rose-300",
     bar: "bg-rose-500/60",
-    label: "muy elevado",
+    label: "very elevated",
   },
 };
 
@@ -207,7 +207,7 @@ function formatValue(value: number, spec: FeatureSpec): string {
     spec.unit === "%"
       ? `${(value * 100).toFixed(spec.decimals)}`
       : value.toFixed(spec.decimals);
-  const unit = (spec.unit ?? "").replace(/^ /, " "); // non-breaking space so "1.30 pal/s" doesn't wrap
+  const unit = (spec.unit ?? "").replace(/^ /, " "); // non-breaking space so "1.30 w/s" doesn't wrap
   return `${num}${unit}`;
 }
 
@@ -298,16 +298,16 @@ export function ClinicalDetailPanel({
           </div>
           <span className="text-left">
             <span className="block text-sm font-semibold text-zinc-100">
-              Modo clínico
+              Clinical mode
             </span>
             <span className="block text-xs text-zinc-500 mt-0.5">
-              Detalle de las 12 features acústicas + bandas de referencia
+              Detail of the 12 acoustic features + reference bands
             </span>
           </span>
         </span>
         <span className="flex items-center gap-2 text-zinc-400">
           <span className="text-xs uppercase tracking-widest">
-            {open ? "Cerrar" : "Ver detalle"}
+            {open ? "Close" : "View detail"}
           </span>
           {open ? (
             <ChevronUp className="h-4 w-4" />
@@ -322,8 +322,8 @@ export function ClinicalDetailPanel({
           <div className="flex items-center gap-2 mb-4 pb-3 border-b border-zinc-800">
             <FileText className="h-4 w-4 text-cyan-400" />
             <p className="text-xs uppercase tracking-widest text-zinc-500 font-medium">
-              Fuente: {features.source === "meyda" ? "Meyda 5.x" : "AnalyserNode (fallback)"} ·
-              duración {features.duration_seconds.toFixed(1)}s
+              Source: {features.source === "meyda" ? "Meyda 5.x" : "AnalyserNode (fallback)"} ·
+              duration {features.duration_seconds.toFixed(1)}s
             </p>
           </div>
           <div className="hidden md:grid grid-cols-[1.3fr_1.1fr_1.4fr] gap-5 pb-2 mb-1 border-b border-zinc-800/60">
@@ -331,10 +331,10 @@ export function ClinicalDetailPanel({
               Feature
             </span>
             <span className="text-[10px] uppercase tracking-widest text-zinc-500">
-              Tu valor
+              Your value
             </span>
             <span className="text-[10px] uppercase tracking-widest text-zinc-500">
-              Bandas de referencia
+              Reference bands
             </span>
           </div>
           <div className="space-y-0">
@@ -344,12 +344,12 @@ export function ClinicalDetailPanel({
             })}
           </div>
           <div className="mt-5 pt-4 border-t border-zinc-800 text-[11px] text-zinc-500 leading-relaxed">
-            <span className="text-cyan-300 font-medium">Cómo leer:</span>{" "}
-            La barra muestra el rango total de la feature dividido en bandas
-            (verde = normal, cyan = atención, ámbar = elevado, rojo = fuera de
-            rango). El círculo blanco marca tu valor. Las bandas se basan en
-            literatura de procesamiento de habla; no constituyen diagnóstico
-            clínico.
+            <span className="text-cyan-300 font-medium">How to read this:</span>{" "}
+            The bar shows the feature's total range split into bands (green =
+            normal, cyan = attention, amber = elevated, red = out of range).
+            The white circle marks your value. The bands are based on
+            speech-processing literature; they do not constitute a clinical
+            diagnosis.
           </div>
         </div>
       )}

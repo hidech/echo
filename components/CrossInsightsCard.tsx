@@ -15,10 +15,10 @@ export function CrossInsightsCard({ insights }: { insights: string[] }) {
             <Sparkles className="h-4 w-4 text-cyan-300" />
           </div>
           <p className="text-sm font-semibold text-zinc-100 tracking-tight">
-            Insights cruzados
+            Cross insights
           </p>
           <span className="text-[10px] uppercase tracking-widest text-cyan-400 ml-auto">
-            Detectado por Echo
+            Detected by Echo
           </span>
         </div>
         <ul className="space-y-3">

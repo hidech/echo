@@ -21,7 +21,7 @@ import {
 import { TrendingUp } from "lucide-react";
 import type { AnalysisResult } from "@/lib/types";
 
-const LABELS = ["Lun", "Mar", "Mié", "Jue", "Hoy"];
+const LABELS = ["Mon", "Tue", "Wed", "Thu", "Today"];
 
 function clamp(v: number) {
   return Math.max(40, Math.min(100, Math.round(v)));
@@ -71,10 +71,10 @@ export function EvolutionChart({ result }: { result: AnalysisResult }) {
           <div className="rounded-lg bg-cyan-500/10 p-2 border border-cyan-500/20">
             <TrendingUp className="h-4 w-4 text-cyan-300" />
           </div>
-          <CardTitle>Tu evolución (últimos 5 días)</CardTitle>
+          <CardTitle>Your evolution (last 5 days)</CardTitle>
         </div>
         <CardDescription className="mt-2">
-          Datos históricos simulados — Echo recurrente desbloquea esta vista.
+          Simulated historical data — recurring Echo unlocks this view.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -124,7 +124,7 @@ export function EvolutionChart({ result }: { result: AnalysisResult }) {
                 strokeWidth={2}
                 dot={{ r: 3, fill: "#34d399" }}
                 activeDot={{ r: 5 }}
-                name="Respiratoria"
+                name="Respiratory"
               />
               <Line
                 type="monotone"
@@ -133,7 +133,7 @@ export function EvolutionChart({ result }: { result: AnalysisResult }) {
                 strokeWidth={2}
                 dot={{ r: 3, fill: "#fbbf24" }}
                 activeDot={{ r: 5 }}
-                name="Cognitiva"
+                name="Cognitive"
               />
             </LineChart>
           </ResponsiveContainer>

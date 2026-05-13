@@ -39,12 +39,12 @@ const indicatorTone: Record<string, string> = {
 };
 
 const indicatorLabel: Record<string, string> = {
-  low: "Bajo",
-  minimal: "Mínimo",
-  mild: "Leve",
-  moderate: "Moderado",
-  high: "Alto",
-  elevated: "Elevado",
+  low: "Low",
+  minimal: "Minimal",
+  mild: "Mild",
+  moderate: "Moderate",
+  high: "High",
+  elevated: "Elevated",
 };
 
 function scoreColor(score: number) {
@@ -76,7 +76,7 @@ function delta(current: number, saved: number) {
     value: 0,
     sign: "flat" as const,
     color: "bg-zinc-800/60 text-zinc-400 border-zinc-700",
-    label: "Sin cambio",
+    label: "No change",
   };
 }
 
@@ -91,9 +91,9 @@ const DIMENSIONS: {
   Icon: typeof Brain;
   delayMs: number;
 }[] = [
-  { key: "mental", title: "Bienestar mental", Icon: Brain, delayMs: 0 },
-  { key: "respiratory", title: "Salud respiratoria", Icon: Wind, delayMs: 120 },
-  { key: "cognitive", title: "Desempeño cognitivo", Icon: Sparkles, delayMs: 240 },
+  { key: "mental", title: "Mental wellbeing", Icon: Brain, delayMs: 0 },
+  { key: "respiratory", title: "Respiratory health", Icon: Wind, delayMs: 120 },
+  { key: "cognitive", title: "Cognitive performance", Icon: Sparkles, delayMs: 240 },
 ];
 
 function getScore(result: AnalysisResult, key: DimensionKey) {
@@ -171,12 +171,12 @@ function HeroCard({
       <div className="mt-5 flex justify-center">
         <span
           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${d.color}`}
-          aria-label={`Diferencia: ${d.label}`}
+          aria-label={`Difference: ${d.label}`}
         >
           {d.sign === "up" && <ArrowUp className="h-3 w-3" />}
           {d.sign === "down" && <ArrowDown className="h-3 w-3" />}
           {d.sign === "flat" && <Minus className="h-3 w-3" />}
-          {d.sign === "flat" ? "Sin cambio" : `${d.value > 0 ? "+" : ""}${d.value} pts`}
+          {d.sign === "flat" ? "No change" : `${d.value > 0 ? "+" : ""}${d.value} pts`}
         </span>
       </div>
     </div>
@@ -194,17 +194,17 @@ function MentalIndicators({
       <span
         className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${indicatorTone[ind.stress]}`}
       >
-        Estrés: {indicatorLabel[ind.stress]}
+        Stress: {indicatorLabel[ind.stress]}
       </span>
       <span
         className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${indicatorTone[ind.fatigue]}`}
       >
-        Fatiga: {indicatorLabel[ind.fatigue]}
+        Fatigue: {indicatorLabel[ind.fatigue]}
       </span>
       <span
         className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${indicatorTone[ind.depression_risk]}`}
       >
-        Ánimo: {indicatorLabel[ind.depression_risk]}
+        Mood: {indicatorLabel[ind.depression_risk]}
       </span>
     </div>
   );
@@ -243,7 +243,7 @@ function ProfileColumn({
           <p className="text-sm text-zinc-400 leading-relaxed">{summary}</p>
           <div className="space-y-2 pt-2 border-t border-zinc-800">
             <p className="text-xs uppercase tracking-wider text-zinc-500 font-medium">
-              Acciones recomendadas
+              Recommended actions
             </p>
             <ul className="space-y-2">
               {profile.result.mental_wellbeing.actionable_steps.map((step, i) => (
@@ -313,7 +313,7 @@ function CrossInsightsSection({
   return (
     <div className="w-full flex flex-col gap-3">
       <p className="text-xs uppercase tracking-widest text-cyan-400 font-semibold">
-        Insights cruzados de cada perfil
+        Cross insights per profile
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
         <ProfileInsights label={saved.label} insights={savedInsights} />
@@ -338,7 +338,7 @@ function ProfileInsights({
           {truncated.display}
         </p>
         <p className="text-sm text-zinc-500">
-          Sin insights cruzados disponibles.
+          No cross insights available.
         </p>
       </div>
     );
@@ -378,7 +378,7 @@ function TranscriptsSection({
         ) : (
           <ChevronDown className="h-4 w-4" />
         )}
-        {open ? "Ocultar transcripciones" : "Ver transcripciones"}
+        {open ? "Hide transcripts" : "View transcripts"}
       </Button>
       {open && (
         <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
@@ -432,7 +432,7 @@ export function ComparisonReport({
   onReset: () => void;
 }) {
   const savedTime = saved.savedAt
-    ? new Date(saved.savedAt).toLocaleTimeString("es-ES", {
+    ? new Date(saved.savedAt).toLocaleTimeString("en-US", {
         hour: "2-digit",
         minute: "2-digit",
       })
@@ -445,14 +445,14 @@ export function ComparisonReport({
     <div className="w-full flex flex-col items-center gap-10">
       <div className="text-center max-w-2xl">
         <p className="text-xs uppercase tracking-widest text-cyan-400 mb-2">
-          Comparación de perfiles
+          Profile comparison
         </p>
         <h2 className="text-3xl sm:text-4xl font-semibold text-zinc-50 mb-3">
-          Dos voces, dos perfiles
+          Two voices, two profiles
         </h2>
         <p
           className="text-zinc-400 text-sm"
-          aria-label={`Comparación entre ${saved.label} y ${current.label}`}
+          aria-label={`Comparison between ${saved.label} and ${current.label}`}
         >
           {subtitle}
         </p>
@@ -486,15 +486,15 @@ export function ComparisonReport({
 
       <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
         <Button variant="secondary" onClick={onClose} className="rounded-full">
-          Volver a reporte único
+          Back to single report
         </Button>
         <Button variant="ghost" onClick={onClearSaved} className="rounded-full">
           <Trash2 className="h-4 w-4" />
-          Borrar perfil guardado
+          Delete saved profile
         </Button>
         <Button variant="ghost" onClick={onReset} className="rounded-full">
           <RotateCcw className="h-4 w-4" />
-          Nueva sesión
+          New session
         </Button>
       </div>
     </div>

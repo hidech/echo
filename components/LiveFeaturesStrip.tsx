@@ -51,14 +51,14 @@ export function LiveFeaturesStrip({ frame }: { frame: MeydaFrame | null }) {
 
   return (
     <div className="grid grid-cols-3 gap-3 w-full max-w-md mt-6">
-      <MiniBar label="Energía" value={energyPct} hint={rms.toFixed(3)} />
+      <MiniBar label="Energy" value={energyPct} hint={rms.toFixed(3)} />
       <MiniBar
         label="Pitch"
         value={pitchPct}
         hint={centroid > 50 ? `${Math.round(centroid)}Hz` : "—"}
       />
       <MiniBar
-        label="Claridad"
+        label="Clarity"
         value={clarityPct}
         hint={(1 - flatness).toFixed(2)}
       />

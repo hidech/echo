@@ -26,21 +26,21 @@ const indicatorTone: Record<string, string> = {
 };
 
 const indicatorLabel: Record<string, string> = {
-  low: "Bajo",
-  minimal: "Mínimo",
-  mild: "Leve",
-  moderate: "Moderado",
-  high: "Alto",
-  elevated: "Elevado",
+  low: "Low",
+  minimal: "Minimal",
+  mild: "Mild",
+  moderate: "Moderate",
+  high: "High",
+  elevated: "Elevated",
 };
 
 const CLINICAL_TEXT = {
   mental:
-    "Pacientes con depresión muestran prosodia más plana y ratio de pausas elevado. Quatieri et al. en MIT Lincoln Lab (INTERSPEECH 2012) demostraron que el control motor laríngeo se altera por cambios en ganglios basales. Echo mide esto vía variabilidad de F0 y energía.",
+    "Patients with depression show flatter prosody and an elevated pause ratio. Quatieri et al. at MIT Lincoln Lab (INTERSPEECH 2012) showed that laryngeal motor control is altered by changes in the basal ganglia. Echo measures this via F0 and energy variability.",
   respiratory:
-    "La fonación depende del flujo de aire. Shimmer alto y pausas anormales correlacionan con disnea y obstrucción de vía aérea. Sonde Health validó esta categoría con 1.2 millones de muestras de voz publicadas en Frontiers in Psychiatry, 2024.",
+    "Phonation depends on airflow. High shimmer and abnormal pauses correlate with dyspnea and airway obstruction. Sonde Health validated this category with 1.2 million voice samples published in Frontiers in Psychiatry, 2024.",
   cognitive:
-    "La fluidez verbal y riqueza léxica decaen antes que los síntomas visibles de deterioro cognitivo. MIT CSAIL, en colaboración con la cohorte Framingham, identifica estos marcadores como predictores tempranos.",
+    "Verbal fluency and lexical richness decline before the visible symptoms of cognitive decline. MIT CSAIL, in collaboration with the Framingham cohort, identifies these markers as early predictors.",
 } as const;
 
 function scoreColor(score: number) {
@@ -88,7 +88,7 @@ function MetricsPopoverContent({
       <div>
         <div className="flex items-center justify-between mb-2">
           <p className="text-[10px] uppercase tracking-widest text-cyan-400 font-semibold">
-            Cómo lo medimos
+            How we measure it
           </p>
           <span
             className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
@@ -108,7 +108,7 @@ function MetricsPopoverContent({
       </div>
       <div className="pt-3 border-t border-zinc-800">
         <p className="text-[10px] uppercase tracking-widest text-cyan-400 font-semibold mb-2">
-          Lógica clínica
+          Clinical rationale
         </p>
         <p className="text-xs text-zinc-300 leading-relaxed">{clinicalText}</p>
       </div>
@@ -121,7 +121,7 @@ function InfoTrigger() {
     <PopoverTrigger asChild>
       <button
         type="button"
-        aria-label="Cómo se calcula este score"
+        aria-label="How this score is calculated"
         className="inline-flex items-center justify-center rounded-md p-1 text-zinc-500 hover:text-cyan-300 hover:bg-zinc-800/60 transition-colors"
       >
         <Info className="h-3.5 w-3.5" />
@@ -133,20 +133,20 @@ function InfoTrigger() {
 function buildMentalRows(f: AcousticFeatures): CategoryFeatureRow[] {
   return [
     {
-      label: "Variabilidad de F0 (proxy)",
+      label: "F0 variability (proxy)",
       value: f.pitch_variability_aprox.toFixed(3),
     },
     {
-      label: "Ratio de pausas",
+      label: "Pause ratio",
       value: `${Math.round(f.pause_ratio * 100)}%`,
     },
     {
-      label: "Shimmer (var. amplitud)",
+      label: "Shimmer (amplitude var.)",
       value: f.shimmer_aprox.toFixed(3),
     },
     {
-      label: "Velocidad del habla",
-      value: `${f.speech_rate.toFixed(1)} pal/s`,
+      label: "Speech rate",
+      value: `${f.speech_rate.toFixed(1)} w/s`,
     },
   ];
 }
@@ -166,7 +166,7 @@ function buildRespiratoryRows(f: AcousticFeatures): CategoryFeatureRow[] {
       value: f.energy_mean.toFixed(3),
     },
     {
-      label: "Duración total",
+      label: "Total duration",
       value: `${f.duration_seconds.toFixed(1)}s`,
     },
   ];
@@ -175,15 +175,15 @@ function buildRespiratoryRows(f: AcousticFeatures): CategoryFeatureRow[] {
 function buildCognitiveRows(f: AcousticFeatures): CategoryFeatureRow[] {
   return [
     {
-      label: "Velocidad del habla",
-      value: `${f.speech_rate.toFixed(1)} pal/s`,
+      label: "Speech rate",
+      value: `${f.speech_rate.toFixed(1)} w/s`,
     },
     {
-      label: "Riqueza léxica",
+      label: "Lexical richness",
       value: f.lexical_richness.toFixed(2),
     },
     {
-      label: "Ratio de pausas",
+      label: "Pause ratio",
       value: `${Math.round(f.pause_ratio * 100)}%`,
     },
     {
@@ -212,7 +212,7 @@ export function ResultCards({
               <div className="rounded-lg bg-cyan-500/10 p-2 border border-cyan-500/20">
                 <Brain className="h-4 w-4 text-cyan-300" />
               </div>
-              <CardTitle>Bienestar mental</CardTitle>
+              <CardTitle>Mental wellbeing</CardTitle>
               <Popover>
                 <InfoTrigger />
                 <PopoverContent>
@@ -237,22 +237,22 @@ export function ResultCards({
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-1.5">
             <Pill tone={indicatorTone[mental_wellbeing.indicators.stress]}>
-              Estrés: {indicatorLabel[mental_wellbeing.indicators.stress]}
+              Stress: {indicatorLabel[mental_wellbeing.indicators.stress]}
             </Pill>
             <Pill tone={indicatorTone[mental_wellbeing.indicators.fatigue]}>
-              Fatiga: {indicatorLabel[mental_wellbeing.indicators.fatigue]}
+              Fatigue: {indicatorLabel[mental_wellbeing.indicators.fatigue]}
             </Pill>
             <Pill
               tone={indicatorTone[mental_wellbeing.indicators.depression_risk]}
             >
-              Ánimo:{" "}
+              Mood:{" "}
               {indicatorLabel[mental_wellbeing.indicators.depression_risk]}
             </Pill>
           </div>
           <CardDescription>{mental_wellbeing.summary}</CardDescription>
           <div className="space-y-2 pt-2 border-t border-zinc-800">
             <p className="text-xs uppercase tracking-wider text-zinc-500 font-medium">
-              Acciones recomendadas
+              Recommended actions
             </p>
             <ul className="space-y-2">
               {mental_wellbeing.actionable_steps.map((step, i) => (
@@ -276,7 +276,7 @@ export function ResultCards({
               <div className="rounded-lg bg-cyan-500/10 p-2 border border-cyan-500/20">
                 <Wind className="h-4 w-4 text-cyan-300" />
               </div>
-              <CardTitle>Salud respiratoria</CardTitle>
+              <CardTitle>Respiratory health</CardTitle>
               <Popover>
                 <InfoTrigger />
                 <PopoverContent>
@@ -310,7 +310,7 @@ export function ResultCards({
               <div className="rounded-lg bg-cyan-500/10 p-2 border border-cyan-500/20">
                 <Sparkles className="h-4 w-4 text-cyan-300" />
               </div>
-              <CardTitle>Desempeño cognitivo</CardTitle>
+              <CardTitle>Cognitive performance</CardTitle>
               <Popover>
                 <InfoTrigger />
                 <PopoverContent>

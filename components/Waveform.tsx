@@ -25,8 +25,8 @@ export function Waveform({
       className="flex items-end justify-center gap-1.5 h-24 w-full max-w-md"
       aria-label={
         active
-          ? `Nivel de señal: ${(amplitude * 100).toFixed(0)}%`
-          : "Sin señal"
+          ? `Signal level: ${(amplitude * 100).toFixed(0)}%`
+          : "No signal"
       }
     >
       {Array.from({ length: BAR_COUNT }).map((_, i) => {
