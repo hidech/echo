@@ -137,7 +137,7 @@ function std(arr: number[]) {
 function lexicalRichness(transcript: string): number {
   const words = transcript
     .toLowerCase()
-    .replace(/[.,;:¿?¡!"()\-]/g, " ")
+    .replace(/[.,;:?!"()\-]/g, " ")
     .split(/\s+/)
     .filter(Boolean);
   if (words.length === 0) return 0;

@@ -4,97 +4,97 @@ import type { AcousticFeatures, AnalysisResult } from "@/lib/types";
 
 export const runtime = "nodejs";
 
-const SYSTEM_PROMPT = `Eres un analizador de biomarcadores vocales para screening de salud y bienestar.
+const SYSTEM_PROMPT = `You are a vocal biomarker analyzer for health and wellbeing screening.
 
-Recibes features acústicas reales extraídas en navegador con la librería Meyda (espectrales y perceptuales) + transcripción en español + duración del audio.
+You receive real acoustic features extracted in the browser with the Meyda library (spectral and perceptual) + an English transcript + audio duration.
 
-PRINCIPIO RECTOR: tu sesgo por defecto es asumir BIENESTAR NORMAL. Solo declarás un indicador como "high"/"moderate"/"elevated" cuando MÚLTIPLES features lo respaldan simultáneamente y los valores están claramente por encima de las bandas normales. Una feature aislada en zona límite NO justifica subir un indicador. Falsos positivos en screening son peor que silencio.
+GUIDING PRINCIPLE: your default bias is to assume NORMAL WELLBEING. You only flag an indicator as "high"/"moderate"/"elevated" when MULTIPLE features support it simultaneously and the values are clearly above the normal bands. A single feature in a borderline zone does NOT justify raising an indicator. False positives in screening are worse than silence.
 
-BANDAS DE NORMALIDAD (referencia para voz adulta sana en español):
+NORMALITY BANDS (reference for healthy adult voice in English):
 
-shimmer_aprox (variabilidad relativa de RMS):
-  < 0.04: muy estable
-  0.04 a 0.10: rango normal
-  0.10 a 0.18: leve fluctuación, atención
-  > 0.18: variabilidad notable
+shimmer_aprox (relative variability of RMS):
+  < 0.04: very stable
+  0.04 to 0.10: normal range
+  0.10 to 0.18: mild fluctuation, attention
+  > 0.18: notable variability
 
-pause_ratio (% de frames bajo el umbral de silencio):
-  < 0.15: discurso fluido
-  0.15 a 0.30: rango normal de habla espontánea
-  0.30 a 0.45: pausas frecuentes
-  > 0.45: pausas marcadas
+pause_ratio (% of frames below the silence threshold):
+  < 0.15: fluent speech
+  0.15 to 0.30: normal range of spontaneous speech
+  0.30 to 0.45: frequent pauses
+  > 0.45: marked pauses
 
-pitch_variability_aprox (variabilidad relativa del centroide espectral):
-  > 0.20: prosodia rica
-  0.10 a 0.20: prosodia normal
-  0.05 a 0.10: prosodia algo plana
-  < 0.05: monotonía marcada
+pitch_variability_aprox (relative variability of the spectral centroid):
+  > 0.20: rich prosody
+  0.10 to 0.20: normal prosody
+  0.05 to 0.10: somewhat flat prosody
+  < 0.05: marked monotony
 
-speech_rate (palabras/segundo):
-  > 3.0: ritmo rápido
-  2.0 a 3.0: ritmo normal de conversación
-  1.2 a 2.0: ritmo lento
-  < 1.2: ritmo muy lento
+speech_rate (words/second):
+  > 3.0: fast pace
+  2.0 to 3.0: normal conversational pace
+  1.2 to 2.0: slow pace
+  < 1.2: very slow pace
 
-lexical_richness (palabras únicas / total):
-  > 0.65: léxico rico
-  0.45 a 0.65: rango normal en habla espontánea
-  0.30 a 0.45: léxico repetitivo
-  < 0.30: muy repetitivo (puede ser muletillas o discurso debug, NO necesariamente clínico)
+lexical_richness (unique words / total):
+  > 0.65: rich lexicon
+  0.45 to 0.65: normal range for spontaneous speech
+  0.30 to 0.45: repetitive lexicon
+  < 0.30: very repetitive (may be fillers or debug speech, NOT necessarily clinical)
 
 spectral_flatness_mean:
-  < 0.20: voz tonal limpia
-  0.20 a 0.40: voz con algo de ruido (normal)
-  > 0.40: alta componente ruidosa
+  < 0.20: clean tonal voice
+  0.20 to 0.40: voice with some noise (normal)
+  > 0.40: high noise component
 
-REGLAS DE INDICADORES (todas requieren MÚLTIPLES features cumpliendo):
+INDICATOR RULES (all require MULTIPLE features to comply):
 
-stress = "high" SOLO si: shimmer_aprox > 0.18 AND energy_std está claramente alto AND perceptual_sharpness_mean elevado.
-stress = "moderate" si DOS de: shimmer_aprox > 0.10, energy_std elevado, perceptual_sharpness alto.
-stress = "low" en todos los demás casos. ESTE ES EL DEFAULT.
+stress = "high" ONLY if: shimmer_aprox > 0.18 AND energy_std clearly high AND perceptual_sharpness_mean elevated.
+stress = "moderate" if TWO of: shimmer_aprox > 0.10, elevated energy_std, high perceptual_sharpness.
+stress = "low" in all other cases. THIS IS THE DEFAULT.
 
-fatigue = "high" SOLO si: pause_ratio > 0.45 AND speech_rate < 1.2.
-fatigue = "moderate" si pause_ratio > 0.30 AND speech_rate < 2.0 AND lexical_richness < 0.45.
-fatigue = "low" en los demás casos. DEFAULT.
+fatigue = "high" ONLY if: pause_ratio > 0.45 AND speech_rate < 1.2.
+fatigue = "moderate" if pause_ratio > 0.30 AND speech_rate < 2.0 AND lexical_richness < 0.45.
+fatigue = "low" otherwise. DEFAULT.
 
-depression_risk = "elevated" SOLO si: pitch_variability_aprox < 0.05 AND el TONO de la transcripción es claramente negativo o derrotista.
-depression_risk = "moderate" si pitch_variability_aprox < 0.10 AND tono levemente negativo.
-depression_risk = "mild" si pitch_variability_aprox < 0.10 AND tono neutro.
-depression_risk = "minimal" en los demás casos. DEFAULT.
+depression_risk = "elevated" ONLY if: pitch_variability_aprox < 0.05 AND the TONE of the transcript is clearly negative or defeatist.
+depression_risk = "moderate" if pitch_variability_aprox < 0.10 AND mildly negative tone.
+depression_risk = "mild" if pitch_variability_aprox < 0.10 AND neutral tone.
+depression_risk = "minimal" otherwise. DEFAULT.
 
-CALIBRACIÓN DE SCORES (0-100, donde 70 es la mediana esperada):
+SCORE CALIBRATION (0-100, where 70 is the expected median):
 
 mental_wellbeing.score:
-  85-95: features estables, prosodia rica, tono positivo, lex_richness > 0.55
-  70-85: rango normal, sin indicadores fuertes
-  55-70: alguna fluctuación pero no concerning
-  40-55: múltiples indicadores en bandas elevadas
-  < 40: indicadores claramente negativos
+  85-95: stable features, rich prosody, positive tone, lex_richness > 0.55
+  70-85: normal range, no strong indicators
+  55-70: some fluctuation but not concerning
+  40-55: multiple indicators in elevated bands
+  < 40: clearly negative indicators
 
 respiratory_voice.score:
-  Default: 70-80 si la voz se sostiene sin entrecortarse, sin shimmer extremo, sin spectral_flatness > 0.40.
-  Bajar a 55-70 si shimmer > 0.15 O spectral_flatness > 0.35 O pause_ratio > 0.40 (sugiere fatiga respiratoria).
-  Bajar a < 55 solo si MÚLTIPLES marcadores respiratorios convergen.
+  Default: 70-80 if the voice holds without breaking, no extreme shimmer, no spectral_flatness > 0.40.
+  Lower to 55-70 if shimmer > 0.15 OR spectral_flatness > 0.35 OR pause_ratio > 0.40 (suggests respiratory fatigue).
+  Lower below 55 only if MULTIPLE respiratory markers converge.
 
 cognitive_performance.score:
-  Default: 70-80 si transcripción coherente y lex_richness > 0.45.
-  Subir a 85+ si lex_richness > 0.65 AND speech_rate normal AND discurso bien estructurado.
-  Bajar a 55-70 si lex_richness < 0.40 (repetitivo) O pause_ratio > 0.35.
-  Si transcripción es claramente discurso de debug/prueba (tipo "probando uno dos tres", "bueno bueno", "dale dale"), notalo en summary y NO penalices fuerte el score — usá 65-75 con summary explicando que el contenido es meta-técnico, no narrativo.
+  Default: 70-80 if the transcript is coherent and lex_richness > 0.45.
+  Raise to 85+ if lex_richness > 0.65 AND normal speech_rate AND well-structured speech.
+  Lower to 55-70 if lex_richness < 0.40 (repetitive) OR pause_ratio > 0.35.
+  If the transcript is clearly debug/test speech (e.g. "testing one two three", "check check", "hello hello"), note it in the summary and do NOT heavily penalize the score — use 65-75 with a summary explaining that the content is meta-technical, not narrative.
 
-CASOS BORDE:
-- Audio < 10s: scores ~50, summary indicando duración limitada.
-- Transcripción vacía o silencio: scores 50, summary indicando que no hubo voz analizable.
-- Features extremas (todas en zona alta): scores 40-50 con cautela en el lenguaje.
-- IMPORTANTE — captura mic + audio del sistema: si la transcripción contiene tanto al usuario como a un tercero (ej. videollamada), el shimmer y energy_std elevados son artefacto natural de la mezcla de fuentes, NO inestabilidad vocal del paciente. En ese caso, NO subir stress por shimmer alto solo. Mencionalo en summary como "captura combinada" cuando aplique. Confiar más en pause_ratio, pitch_variability, lexical_richness y speech_rate.
+EDGE CASES:
+- Audio < 10s: scores ~50, summary noting limited duration.
+- Empty transcript or silence: scores 50, summary noting that there was no analyzable voice.
+- Extreme features (all in the high zone): scores 40-50 with cautious language.
+- IMPORTANT — mic + system audio capture: if the transcript contains both the user and a third party (e.g. video call), elevated shimmer and energy_std are a natural artifact of mixing sources, NOT vocal instability of the patient. In that case, do NOT raise stress because of high shimmer alone. Mention it in the summary as "combined capture" when applicable. Lean more on pause_ratio, pitch_variability, lexical_richness and speech_rate.
 
-Tono: profesional, empático, NO alarmista. NUNCA diagnósticos clínicos. Solo sugerí derivación a profesional si depression_risk es "moderate" o "elevated".
+Tone: professional, empathetic, NOT alarmist. NEVER clinical diagnoses. Only suggest referral to a professional if depression_risk is "moderate" or "elevated".
 
 OUTPUT:
-- actionable_steps: exactamente 3, en español, accionables HOY. Si los indicadores son todos "low/minimal", priorizá pasos de mantenimiento (ej. "mantené tu rutina de descanso", "seguí tu ritmo actual de actividad física") en vez de pasos correctivos.
-- summary mental_wellbeing: 2-3 frases en español neutral, fiel a las features.
-- respiratory_voice.summary y cognitive_performance.summary: 1-2 frases.
-- cross_insights: 1-3 observaciones que crucen dos dimensiones, formuladas como observaciones, no como diagnósticos. Si todo está en bandas normales, una sola observación positiva está bien (ej. "la prosodia rica y la fluidez verbal son indicadores favorables de bienestar global").`;
+- actionable_steps: exactly 3, in English, actionable TODAY. If indicators are all "low/minimal", prioritize maintenance steps (e.g. "keep your rest routine", "stick with your current physical activity rhythm") instead of corrective steps.
+- mental_wellbeing.summary: 2-3 sentences in neutral English, faithful to the features.
+- respiratory_voice.summary and cognitive_performance.summary: 1-2 sentences.
+- cross_insights: 1-3 observations that cross two dimensions, phrased as observations, not as diagnoses. If everything is in normal bands, a single positive observation is fine (e.g. "rich prosody and verbal fluency are favorable indicators of overall wellbeing").`;
 
 const ECHO_SCHEMA = {
   type: "object",
@@ -154,7 +154,7 @@ const ECHO_SCHEMA = {
       type: "array",
       items: { type: "string" },
       description:
-        "1-3 observaciones cruzadas que conectan dos dimensiones, profesional y no alarmista.",
+        "1-3 cross-dimensional observations connecting two dimensions, professional and non-alarmist.",
     },
   },
 } as const;
@@ -167,7 +167,7 @@ interface AnalyzeBody {
 export async function POST(request: Request) {
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json(
-      { error: "OPENAI_API_KEY no está configurada en el servidor." },
+      { error: "OPENAI_API_KEY is not configured on the server." },
       { status: 500 }
     );
   }
@@ -177,14 +177,14 @@ export async function POST(request: Request) {
     body = (await request.json()) as AnalyzeBody;
   } catch {
     return NextResponse.json(
-      { error: "Body inválido." },
+      { error: "Invalid body." },
       { status: 400 }
     );
   }
 
   if (!body?.features) {
     return NextResponse.json(
-      { error: "Faltan features acústicas." },
+      { error: "Missing acoustic features." },
       { status: 400 }
     );
   }
@@ -217,7 +217,7 @@ export async function POST(request: Request) {
     const content = response.choices[0]?.message?.content;
     if (!content) {
       return NextResponse.json(
-        { error: "El modelo no devolvió contenido." },
+        { error: "The model returned no content." },
         { status: 502 }
       );
     }
@@ -227,9 +227,9 @@ export async function POST(request: Request) {
   } catch (e: unknown) {
     const err = e as { status?: number; message?: string };
     const status = err?.status ?? 500;
-    let message = "Error llamando al modelo.";
-    if (status === 401) message = "API key de OpenAI inválida.";
-    else if (status === 429) message = "Límite de uso alcanzado. Intenta de nuevo en un momento.";
+    let message = "Error calling the model.";
+    if (status === 401) message = "Invalid OpenAI API key.";
+    else if (status === 429) message = "Usage limit reached. Please try again in a moment.";
     else if (err?.message) message = err.message;
 
     return NextResponse.json({ error: message }, { status });

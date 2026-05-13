@@ -7,7 +7,7 @@ export const maxDuration = 60;
 export async function POST(request: Request) {
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json(
-      { error: "OPENAI_API_KEY no está configurada en el servidor." },
+      { error: "OPENAI_API_KEY is not configured on the server." },
       { status: 500 }
     );
   }
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     formData = await request.formData();
   } catch {
     return NextResponse.json(
-      { error: "FormData inválido." },
+      { error: "Invalid FormData." },
       { status: 400 }
     );
   }
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     typeof (audio as Blob).arrayBuffer !== "function"
   ) {
     return NextResponse.json(
-      { error: "Falta el archivo de audio en el campo 'audio'." },
+      { error: "Missing audio file in the 'audio' field." },
       { status: 400 }
     );
   }
@@ -50,17 +50,17 @@ export async function POST(request: Request) {
     const response = await client.audio.transcriptions.create({
       file,
       model: "whisper-1",
-      language: "es",
+      language: "en",
       response_format: "json",
     });
     return NextResponse.json({ transcript: response.text ?? "" });
   } catch (e: unknown) {
     const err = e as { status?: number; message?: string };
     const status = err?.status ?? 500;
-    let message = "Error transcribiendo el audio.";
-    if (status === 401) message = "API key de OpenAI inválida.";
+    let message = "Error transcribing the audio.";
+    if (status === 401) message = "Invalid OpenAI API key.";
     else if (status === 429)
-      message = "Límite de uso alcanzado. Intenta de nuevo en un momento.";
+      message = "Usage limit reached. Please try again in a moment.";
     else if (err?.message) message = err.message;
     return NextResponse.json({ error: message }, { status });
   }
