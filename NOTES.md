@@ -1,103 +1,46 @@
-# Echo — Notas de construcción
+# Echo — Build notes
 
-> Hackathon de salud y optimización humana. Pitch: 8:30 PM.
+> Health & Human Optimization Hackathon. Pitch: 8:30 PM.
 
-## Estado actual (FASE 6 — CAPTURA RESILIENTE)
+## Current state (PHASE 6 — RESILIENT CAPTURE)
 
-**LISTO.** El pipeline de captura ya no asume que `getUserMedia` va a funcionar. Antes, si el laptop no tenía un mic detectable por PipeWire, el flujo entero abortaba con `NotFoundError`. Ahora cada fuente de audio (mic, loopback) se intenta abrir en su propio try/catch, y la app sigue con lo que haya conseguido. Solo aborta si literalmente no se pudo abrir nada — y aún así la pantalla de error tiene un botón "Usar audio de demo" para no dejar al usuario varado.
+**DONE.** The capture pipeline no longer assumes `getUserMedia` is going to work. Before, if the laptop didn't have a mic detectable by PipeWire, the whole flow aborted with `NotFoundError`. Now each audio source (mic, loopback) is opened in its own try/catch, and the app continues with whatever it managed to get. It only aborts if literally nothing could be opened — and even then the error screen has a "Use demo audio" button so the user is never stranded.
 
-### Por qué se cambió
+### Why it was changed
 
-Incidente real durante una demo en vivo: el laptop no tenía micrófono físico expuesto por PipeWire. El primer click a "Hablar 30 segundos" tiraba `NotFoundError: Requested device not found` y la app quedaba muerta hasta refrescar y descubrir el link tímido al modo demo. Inaceptable para una herramienta cuyo pitch es "30 segundos sin hardware".
+Real incident during a live demo: the laptop didn't have a physical microphone exposed by PipeWire. The first click on "Speak for 30 seconds" threw `NotFoundError: Requested device not found` and the app stayed dead until refresh and discovering the shy link to demo mode. Unacceptable for a tool whose pitch is "30 seconds without hardware".
 
-### Las 4 combinaciones posibles en modo `system`
+### The 4 possible combinations in `system` mode
 
 | micStream | sysStream | activeCapture  | UI                                                  |
 | --------- | --------- | -------------- | --------------------------------------------------- |
-| ✓         | ✓         | `mic-system`   | Badge cyan **Mic + Sistema**, sin warning           |
-| ✓         | ✗         | `mic-only`     | Badge amber **Solo mic** + warning suave            |
-| ✗         | ✓         | `system-only`  | Badge amber **Solo sistema** + warning suave        |
-| ✗         | ✗         | (no aplica)    | Pantalla de error con botón "Usar audio de demo"    |
+| ✓         | ✓         | `mic-system`   | Cyan badge **Mic + System**, no warning             |
+| ✓         | ✗         | `mic-only`     | Amber badge **Mic only** + soft warning             |
+| ✗         | ✓         | `system-only`  | Amber badge **System only** + soft warning          |
+| ✗         | ✗         | (not applicable) | Error screen with "Use demo audio" button         |
 
-Modo `mic` puro: si abre, badge cyan **Solo mic**. Si no abre, pantalla de error con escape a demo. Modo `demo`: badge zinc **Audio de demo**.
+Pure `mic` mode: if it opens, cyan badge **Mic only**. If not, error screen with the demo escape hatch. `demo` mode: zinc badge **Demo audio**.
 
-### Cambios técnicos
+### Technical changes
 
-- `handleStart(mode: "mic" | "system")` ya no hace `throw` en cada paso; envuelve cada `getUserMedia` y la enumeración de devices en su propio try/catch que loguea `console.warn` y deja la variable en `null`.
-- `LOOPBACK_HINTS` extraído al top-level del módulo (estaba dentro del cuerpo de `handleStart`).
-- Nuevo state `activeCapture: "mic-only" | "system-only" | "mic-system" | "demo"` que refleja qué se pudo abrir realmente, NO qué pidió el usuario. Es lo que usa el badge.
-- Nuevo state `captureWarning: string | null` para el mensaje suave que aparece arriba durante la grabación cuando hubo degradación.
-- Nuevo componente `CaptureBadge` que mapea `(activeCapture, captureMode)` a `(label, tone)`. Tone cyan para casos completos, amber para casos degradados, zinc para demo.
-- `RecordingView` ahora recibe `activeCapture` + `captureWarning`; el badge va arriba a la derecha junto al label "Capturando audio", y el warning aparece como pill amber suave debajo.
-- `ResultView` recibe `activeCapture`; el badge va al lado de "REPORTE LISTO" en la cabecera, así el jurado ve qué se capturó cuando lee el reporte.
-- Pantalla `mic-error`: ahora el botón primario es **Usar audio de demo** (`handleStartDemoAudio`) y el secundario es **Volver** (`handleReset`). Antes solo tenía "Volver a intentar" que mandaba al idle sin pista.
-- El `MediaRecorder` se ata al stream que efectivamente está sonando: la destination del merger si hay dos, o el stream raw (mic o sys) si hay solo uno. Whisper recibe siempre el blob de la fuente real, nunca un stream vacío.
+- `handleStart(mode: "mic" | "system")` no longer `throw`s at each step; it wraps each `getUserMedia` and device enumeration in its own try/catch that logs a `console.warn` and leaves the variable at `null`.
+- `LOOPBACK_HINTS` lifted to the module top level (was inside the body of `handleStart`).
+- New state `activeCapture: "mic-only" | "system-only" | "mic-system" | "demo"` reflects what was actually opened, NOT what the user asked for. That's what the badge uses.
+- New state `captureWarning: string | null` for the soft message shown at the top during recording when there was degradation.
+- New `CaptureBadge` component maps `(activeCapture, captureMode)` to `(label, tone)`. Cyan tone for complete cases, amber for degraded cases, zinc for demo.
+- `RecordingView` now receives `activeCapture` + `captureWarning`; the badge goes up to the right next to the "Capturing audio" label, and the warning appears as a soft amber pill below.
+- `ResultView` receives `activeCapture`; the badge sits next to "REPORT READY" in the header, so the judge sees what was captured when they read the report.
+- `mic-error` screen: primary button is now **Use demo audio** (`handleStartDemoAudio`) and the secondary is **Back** (`handleReset`). Before, it only had "Try again" which sent you to idle without a clue.
+- `MediaRecorder` ties to the stream that's actually playing: the destination of the merger when there are two sources, or the raw stream (mic or sys) when there's only one. Whisper always receives the blob from the real source, never an empty stream.
 
-### Qué NO se tocó
+### What was NOT touched
 
-- `lib/meydaCapture.ts`, `lib/audioFeatures.ts`, `lib/speechRecognition.ts`, todas las rutas `/api/*`, `ResultCards`, `EvolutionChart`, `CrossInsightsCard`, `LiveFeaturesStrip`, `Waveform` quedaron intactos.
-- La auto-detección de loopback (`LOOPBACK_HINTS`) sigue exactamente igual; solo se le quitó el `throw` cuando no encuentra match.
-- Modo `demo` con `public/demo-audio.mp3` sigue idéntico — solo agrega `setActiveCapture("demo")` para que el badge se pinte bien.
-- Pantalla de comparación, guardar perfil, resultado individual: sin regresión.
+- `lib/meydaCapture.ts`, `lib/audioFeatures.ts`, `lib/speechRecognition.ts`, all `/api/*` routes, `ResultCards`, `EvolutionChart`, `CrossInsightsCard`, `LiveFeaturesStrip`, `Waveform` remained intact.
+- The loopback auto-detect (`LOOPBACK_HINTS`) is exactly the same; we only removed the `throw` when there's no match.
+- `demo` mode with `public/demo-audio.mp3` is identical — it only adds `setActiveCapture("demo")` so the badge renders correctly.
+- Comparison screen, save profile, individual result: no regressions.
 
-### Cómo testear localmente cada caso
-
-```bash
-cd /home/junrod/Desktop/Echo
-npm run dev
-# → http://localhost:3000
-```
-
-1. **Sin mic detectado** (modo `mic`): desconectar el mic físicamente o `pactl unload-module module-alsa-source` (Linux). Click "Hablar 30 segundos" → debería ver pantalla "No pudimos grabar" con botón **Usar audio de demo** y secundario **Volver**. Antes crasheaba.
-2. **Sin mic + sin loopback** (modo `system`): mismo setup que (1), click "Capturar mic + audio del sistema" → idem, error útil con escape al demo.
-3. **Con mic, sin loopback** (modo `system`): en una máquina sin Stereo Mix/Monitor, click "Capturar mic + audio del sistema" → graba con mic solo, badge amber **Solo mic** arriba y warning amber "No detectamos audio del sistema, capturando solo tu mic.".
-4. **Sin mic, con loopback** (modo `system`): en práctica difícil de reproducir porque sin mic los labels de devices vienen vacíos y el matcher de loopback no funciona — la app trata este caso como "ninguno disponible" y va al error con escape. Es una limitación del browser, no nuestra. Documentado.
-5. **Modo demo**: click "¿Problemas con el micrófono? Usar audio de demo" → reproduce `public/demo-audio.mp3` igual que siempre, badge zinc **Audio de demo**.
-6. **Result + comparación**: el badge del modo capturado se ve también en la cabecera del reporte (al lado de "REPORTE LISTO") y la pantalla de comparación sigue funcionando sin tocar.
-
-### Pista para el pitch
-
-Si la médica pregunta qué pasa cuando "no anda algo": la app degrada en vez de fallar. Te explica qué capturó, te avisa si es parcial, y te ofrece audio de demo como red de seguridad. Resilencia ≠ silenciar errores: cada fallback tiene un badge visible que el usuario (y el jurado) puede leer.
-
----
-
-## Estado anterior (FASE 5 — FIX UI COMPARACIÓN)
-
-**LISTO.** La pantalla de "comparación de perfiles" pasa de un grid de 6 columnas apretadas (dos `<ResultCards />` lado a lado dentro de un `xl:grid-cols-2`) a un reporte ejecutivo de tres niveles: scoreboard hero con deltas, filas de detalle por dimensión, e insights cruzados + transcripciones colapsables.
-
-### Por qué la vista anterior estaba rota
-
-- `<ResultCards />` ya renderiza 3 cards en `lg:grid-cols-3`. Renderizarlo dos veces dentro de `xl:grid-cols-2` daba 6 columnas apretadas en pantallas normales.
-- Los scores (`text-3xl`) se desbordaban del borde de cada card al achicarse.
-- Alturas asimétricas: la card de "Bienestar mental" tiene pills + acciones, las otras dos solo summary — no había paridad visual entre filas.
-- Texto wrappeaba palabra por palabra en columnas tan finas.
-- No había narrativa de "comparación": solo dos bloques idénticos pegados, sin deltas, sin diferenciación numérica visible.
-
-### Qué cambió en arquitectura
-
-- **Nuevo componente**: `components/ComparisonReport.tsx`. Encapsula todo el reporte de comparación. Recibe `current`, `saved`, `onClose`, `onClearSaved`, `onReset`.
-- **`ResultCards` NO se tocó**: la pantalla de resultado individual queda idéntica. La comparación duplicaba ese componente; ahora directamente no lo usa, monta su propio layout.
-- **`ComparisonView` en `app/page.tsx`** queda como wrapper delgado que pasa props a `ComparisonReport`. Borrado todo el JSX inline anterior.
-
-### Estructura del nuevo layout
-
-1. **Header**: subtítulo cyan `COMPARACIÓN DE PERFILES`, título `Dos voces, dos perfiles`, subtítulo zinc-400 `{label saved} ({hh:mm}) vs {label current}` con `aria-label`.
-2. **Scoreboard hero**: una fila de 3 cards (`lg:grid-cols-3`, stack en mobile), una por dimensión. Cada card: ícono + título, dos scores `text-5xl` lado a lado con divider vertical, label corto truncado (max 12 chars con tooltip), pill de delta (`+8 pts ↑` emerald / `-5 pts ↓` rose / `Sin cambio` zinc). Borde `border-cyan-500/25` para distinguirlas como "puntaje".
-3. **Filas de detalle por dimensión**: 3 cards full-width en stack vertical, cada una con header de dimensión y dos columnas (`md:grid-cols-2`, `items-start`). Cada columna: header con label + score grande con `scoreColor`, divider, contenido específico:
-   - **Mental**: pills (Estrés/Fatiga/Ánimo) + summary + lista de acciones recomendadas con check icons.
-   - **Respiratoria** y **Cognitiva**: solo summary (sin inventar contenido extra).
-4. **Insights cruzados**: dos columnas. Si ambos tienen `cross_insights`, dos `<CrossInsightsCard />` lado a lado. Si solo uno tiene, esa columna + placeholder dashed. Si ninguno tiene, sección omitida.
-5. **Transcripciones**: sección colapsable (default cerrada). Botón ghost `Ver transcripciones` toggle. Cuando se abre, dos columnas con cada transcript en card sobria. Si un transcript está vacío, se omite esa columna.
-6. **Acciones**: `Volver a reporte único` / `Borrar perfil guardado` / `Nueva sesión` — mismos handlers que antes (`onClose`, `onClearSaved`, `onReset`).
-
-### Helpers nuevos en `ComparisonReport.tsx`
-
-- `scoreColor(score)`: idéntico mapeo a `ResultCards` (≥80 emerald, ≥60 cyan, ≥40 amber, else rose).
-- `delta(current, saved)`: `{ value, sign, color, label }` con sign `up`/`down`/`flat` y clases tailwind para la pill.
-- `truncateLabel(label, max)`: corta con `…` y devuelve `{ display, full }` para usar en `title=`.
-- `indicatorTone` / `indicatorLabel`: copiados de `ResultCards` para las pills de mental.
-
-### Cómo verificar visualmente
+### How to test each case locally
 
 ```bash
 cd /home/junrod/Desktop/Echo
@@ -105,38 +48,95 @@ npm run dev
 # → http://localhost:3000
 ```
 
-1. Click `Hablar 30 segundos` → grabar 30s → resultado → `Guardar como referencia` → label `A`.
-2. `Volver a empezar` → grabar otros 30s → resultado → `Comparar con A`.
-3. Ver: header con `A (HH:MM) vs Sesión actual`, fila de 3 hero cards con deltas, 3 filas de detalle balanceadas, sección cross-insights si aplica, botón `Ver transcripciones` cerrado por default.
-4. Resize a mobile (~360px): todo debe stackear en 1 columna sin overflow.
-5. Volver a reporte único → la pantalla individual sigue idéntica (smoke check de no-regresión sobre `ResultCards`).
+1. **No mic detected** (`mic` mode): physically disconnect the mic or `pactl unload-module module-alsa-source` (Linux). Click "Speak for 30 seconds" → should show the "We couldn't record" screen with the **Use demo audio** primary button and **Back** secondary. Used to crash.
+2. **No mic + no loopback** (`system` mode): same setup as (1), click "Capture mic + system audio" → idem, useful error with the demo escape.
+3. **Mic, no loopback** (`system` mode): on a machine without Stereo Mix/Monitor, click "Capture mic + system audio" → records with mic only, amber badge **Mic only** at the top and amber warning "No system audio detected, capturing only your mic.".
+4. **No mic, with loopback** (`system` mode): hard to reproduce in practice because without a mic the device labels come back empty and the loopback matcher doesn't work — the app treats this case as "nothing available" and goes to the error with the demo escape. It's a browser limitation, not ours. Documented.
+5. **Demo mode**: click "Mic trouble? Use demo audio" → plays `public/demo-audio.mp3` just like before, zinc badge **Demo audio**.
+6. **Result + comparison**: the captured mode badge is also visible at the top of the report (next to "REPORT READY") and the comparison screen keeps working without changes.
 
-### Riesgos / notas
+### Pitch hint
 
-- Si un perfil guardado antiguo no tiene `cross_insights` (pre-FASE 3.5), la sección entera se omite limpio (`null` cuando ambos están vacíos, placeholder dashed para el que falta).
-- Transcripciones colapsadas por default reducen scroll y dan jerarquía al scoreboard.
-- `card-in` con `animationDelay` 0/120/240ms aplicado a hero cards Y a dimension rows — el stagger se ve doble (primero los hero, después los detail rows mientras el usuario lee). Es deliberado.
+If the doctor asks what happens when "something doesn't work": the app degrades instead of failing. It tells you what it captured, warns you if it's partial, and offers demo audio as a safety net. Resilience ≠ silencing errors: each fallback has a visible badge that the user (and the judge) can read.
 
 ---
 
-## Estado anterior (FASE 4 — MODO SYSTEM)
+## Previous state (PHASE 5 — COMPARISON UI FIX)
 
-**LISTO.** El modo `shared` (que dependía de `getDisplayMedia` y forzaba a elegir una pestaña específica con tilde de "Compartir audio de pestaña") fue reemplazado por un modo `system` que captura mic + audio del sistema con **un solo botón y ningún diálogo de elección de pestaña**.
+**DONE.** The "profile comparison" screen goes from a cramped 6-column grid (two `<ResultCards />` side by side inside an `xl:grid-cols-2`) to an executive three-tier report: hero scoreboard with deltas, detail rows per dimension, and collapsible cross insights + transcripts.
 
-### Qué cambió
+### Why the previous view was broken
 
-- `CaptureMode = "mic" | "system" | "demo"` (antes: `"mic" | "shared" | "demo"`).
-- Borrado el path `getDisplayMedia({ audio: true, video: true })` y el `displayStreamRef`. Reemplazado por dos `getUserMedia` simultáneos:
-  1. Mic real (default) — abre el permiso de mic una vez.
-  2. Loopback / Monitor del sistema — abierto con `getUserMedia({ audio: { deviceId: { exact: <loopback.deviceId> } } })`.
-- Mezcla idéntica a la de antes: ambos `MediaStreamSource` → `GainNode` (merger) → `MediaStreamAudioDestinationNode` para `MediaRecorder`. Meyda lee del merger. Whisper recibe el blob mezclado.
-- Web Speech NO arranca en modo system (igual que antes en shared/demo). El transcript viene de Whisper.
-- Pipeline downstream sin cambios: Meyda → MediaRecorder → /api/transcribe → /api/analyze → cards.
+- `<ResultCards />` already renders 3 cards in `lg:grid-cols-3`. Rendering it twice inside `xl:grid-cols-2` produced 6 cramped columns on normal screens.
+- Scores (`text-3xl`) overflowed the card border when shrunk.
+- Asymmetric heights: the "Mental wellbeing" card has pills + actions, the other two only summary — no visual parity between rows.
+- Text wrapped word by word in such narrow columns.
+- No "comparison" narrative: just two identical blocks glued together, no deltas, no visible numeric differentiation.
 
-### Cómo funciona el auto-detect del loopback
+### What changed in the architecture
 
-1. Pido permiso de mic una vez (`getUserMedia({audio:true})`). Esto desbloquea los `label` reales en `enumerateDevices()`; sin el permiso, los labels llegan vacíos y el matcher no funciona.
-2. Filtro `audioinput` y busco un device cuyo `label.toLowerCase()` contenga alguna de estas sub-strings:
+- **New component**: `components/ComparisonReport.tsx`. Encapsulates the entire comparison report. Receives `current`, `saved`, `onClose`, `onClearSaved`, `onReset`.
+- **`ResultCards` NOT touched**: the individual result screen remains identical. The comparison was duplicating that component; now it doesn't use it at all, it builds its own layout.
+- **`ComparisonView` in `app/page.tsx`** stays as a thin wrapper passing props to `ComparisonReport`. All previous inline JSX deleted.
+
+### Structure of the new layout
+
+1. **Header**: cyan subtitle `PROFILE COMPARISON`, title `Two voices, two profiles`, zinc-400 subtitle `{saved label} ({hh:mm}) vs {current label}` with `aria-label`.
+2. **Hero scoreboard**: one row of 3 cards (`lg:grid-cols-3`, stack on mobile), one per dimension. Each card: icon + title, two `text-5xl` scores side by side with vertical divider, short label truncated (max 12 chars with tooltip), delta pill (`+8 pts ↑` emerald / `-5 pts ↓` rose / `No change` zinc). Border `border-cyan-500/25` to set them apart as "score".
+3. **Detail rows per dimension**: 3 full-width cards in vertical stack, each with a dimension header and two columns (`md:grid-cols-2`, `items-start`). Each column: header with label + large score with `scoreColor`, divider, dimension-specific content:
+   - **Mental**: pills (Stress/Fatigue/Mood) + summary + recommended actions list with check icons.
+   - **Respiratory** and **Cognitive**: summary only (no invented extra content).
+4. **Cross insights**: two columns. If both have `cross_insights`, two `<CrossInsightsCard />` side by side. If only one has them, that column + dashed placeholder. If neither has them, the section is omitted.
+5. **Transcripts**: collapsible section (closed by default). Ghost `View transcripts` toggle button. When open, two columns with each transcript in a sober card. If a transcript is empty, that column is omitted.
+6. **Actions**: `Back to single report` / `Delete saved profile` / `New session` — same handlers as before (`onClose`, `onClearSaved`, `onReset`).
+
+### New helpers in `ComparisonReport.tsx`
+
+- `scoreColor(score)`: identical mapping to `ResultCards` (≥80 emerald, ≥60 cyan, ≥40 amber, else rose).
+- `delta(current, saved)`: `{ value, sign, color, label }` with sign `up`/`down`/`flat` and Tailwind classes for the pill.
+- `truncateLabel(label, max)`: cuts with `…` and returns `{ display, full }` for `title=`.
+- `indicatorTone` / `indicatorLabel`: copied from `ResultCards` for the mental pills.
+
+### How to verify visually
+
+```bash
+cd /home/junrod/Desktop/Echo
+npm run dev
+# → http://localhost:3000
+```
+
+1. Click `Speak for 30 seconds` → record 30s → result → `Save as reference` → label `A`.
+2. `Start over` → record another 30s → result → `Compare with A`.
+3. See: header with `A (HH:MM) vs Current session`, row of 3 hero cards with deltas, 3 balanced detail rows, cross-insights section if applicable, `View transcripts` button closed by default.
+4. Resize to mobile (~360px): everything should stack to 1 column without overflow.
+5. Back to single report → the individual screen looks identical (smoke check for no regressions on `ResultCards`).
+
+### Risks / notes
+
+- If an older saved profile doesn't have `cross_insights` (pre-PHASE 3.5), the entire section is cleanly omitted (`null` when both are empty, dashed placeholder for the one that's missing).
+- Collapsed transcripts by default reduce scroll and give hierarchy to the scoreboard.
+- `card-in` with `animationDelay` 0/120/240ms applied to hero cards AND to dimension rows — the stagger appears doubled (first the hero, then the detail rows while the user reads). Deliberate.
+
+---
+
+## Previous state (PHASE 4 — SYSTEM MODE)
+
+**DONE.** The `shared` mode (which relied on `getDisplayMedia` and forced the user to pick a specific tab with a "Share tab audio" tick) was replaced by a `system` mode that captures mic + system audio with **a single button and no tab-picker dialog**.
+
+### What changed
+
+- `CaptureMode = "mic" | "system" | "demo"` (was: `"mic" | "shared" | "demo"`).
+- Deleted the `getDisplayMedia({ audio: true, video: true })` path and `displayStreamRef`. Replaced by two simultaneous `getUserMedia` calls:
+  1. Real mic (default) — opens the mic permission once.
+  2. System loopback / Monitor — opened with `getUserMedia({ audio: { deviceId: { exact: <loopback.deviceId> } } })`.
+- Mix identical to before: both `MediaStreamSource` → `GainNode` (merger) → `MediaStreamAudioDestinationNode` for `MediaRecorder`. Meyda reads from the merger. Whisper receives the mixed blob.
+- Web Speech does NOT start in system mode (same as before in shared/demo). The transcript comes from Whisper.
+- Downstream pipeline unchanged: Meyda → MediaRecorder → /api/transcribe → /api/analyze → cards.
+
+### How the loopback auto-detect works
+
+1. Request mic permission once (`getUserMedia({audio:true})`). This unlocks real `label` values in `enumerateDevices()`; without that permission, labels come back empty and the matcher doesn't work.
+2. Filter `audioinput` and look for a device whose `label.toLowerCase()` contains any of these substrings:
    - `monitor` (Linux PulseAudio/PipeWire — "Monitor of Built-in Audio")
    - `loopback`
    - `stereo mix` (Windows)
@@ -144,241 +144,241 @@ npm run dev
    - `soundflower` (Mac legacy)
    - `vb-audio`, `vb-cable` (Windows virtual cables)
    - `wave out`, `what u hear` (legacy Windows)
-3. Si no hay match → tiro error con mensaje específico por OS y abortado limpio (los tracks del permiso se paran).
-4. Si hay match → uso el `permStream` como mic stream (es el default mic) y abro un nuevo stream específico al loopback.
+3. No match → throw with an OS-specific message and clean abort (the permission tracks get stopped).
+4. Match → use `permStream` as the mic stream (it's the default mic) and open a new stream specific to the loopback.
 
-### Qué hacer si no aparece el dispositivo Monitor
+### What to do if the Monitor device doesn't show up
 
-- **Linux (mi setup)**: PulseAudio/PipeWire los expone por default. Verificar con `pactl list sources short` — debería aparecer al menos un source con `.monitor` en el nombre. Si no aparece, revisar config de PulseAudio o instalar el paquete `pavucontrol`.
-- **Mac**: instalar [BlackHole](https://github.com/ExistentialAudio/BlackHole) (gratis, open source). Después, en Audio MIDI Setup, crear un Multi-Output Device para que el audio salga por parlantes Y por BlackHole simultáneamente.
-- **Windows**: habilitar **Stereo Mix** en Sound Control Panel → Recording → click derecho → "Show Disabled Devices" → habilitar Stereo Mix. Si no existe (laptops modernas a menudo no lo traen), instalar [VB-CABLE](https://vb-audio.com/Cable/) y enrutar la salida del sistema por el cable virtual.
+- **Linux (my setup)**: PulseAudio/PipeWire expose them by default. Verify with `pactl list sources short` — at least one source with `.monitor` in the name should appear. If not, check the PulseAudio config or install `pavucontrol`.
+- **Mac**: install [BlackHole](https://github.com/ExistentialAudio/BlackHole) (free, open source). Then, in Audio MIDI Setup, create a Multi-Output Device so audio goes out to both speakers AND BlackHole at the same time.
+- **Windows**: enable **Stereo Mix** in Sound Control Panel → Recording → right click → "Show Disabled Devices" → enable Stereo Mix. If it doesn't exist (modern laptops often don't have it), install [VB-CABLE](https://vb-audio.com/Cable/) and route system output through the virtual cable.
 
-### Por qué este modo es mejor para el pitch
+### Why this mode is better for the pitch
 
-- **Un solo click**: sin diálogo de "elegir pestaña", sin tilde manual de "Compartir audio". Click → permiso de mic → grabar.
-- **Captura TODO lo que suena**: no importa si la doctora habla por Meet en una pestaña, por Zoom como app nativa, o por una llamada de WhatsApp en otra ventana. Si suena en parlantes/auriculares, Echo lo captura.
-- **Flujo del pitch ahora**: tener Meet (o lo que sea) abierto en cualquier ventana → click "Capturar mic + audio del sistema" → conceder mic una vez → hablar → 30s después está el reporte.
+- **Single click**: no "choose a tab" dialog, no manual "Share audio" tick. Click → mic permission → record.
+- **Captures EVERYTHING playing**: doesn't matter if the doctor is on Meet in a tab, on the Zoom native app, or on a WhatsApp call in another window. If it plays through speakers/headphones, Echo captures it.
+- **Pitch flow now**: have Meet (or whatever) open in any window → click "Capture mic + system audio" → grant mic once → speak → 30s later the report is there.
 
-### Riesgo conocido
+### Known risk
 
-Si el laptop del jurado no tiene loopback configurado, el modo cae al error con mensaje específico por OS. El modo `mic` y `demo` siguen funcionando como respaldo independiente.
+If the judge's laptop doesn't have loopback configured, the mode falls back to the OS-specific error message. `mic` mode and `demo` mode keep working as independent fallbacks.
 
 ---
 
-## Estado anterior (FASE 3.5 — VISUALES KILLER)
+## Previous state (PHASE 3.5 — KILLER VISUALS)
 
-**LISTO.** 5 features visuales aditivas montadas sobre el flujo existente. **Nada se rompió** — los flujos mic / shared / comparación siguen funcionando igual que antes.
+**DONE.** 5 additive visual features layered on the existing flow. **Nothing broke** — the mic / shared / comparison flows keep working as before.
 
-### Lo nuevo
+### What's new
 
-1. **Indicadores en vivo durante grabación** (`components/LiveFeaturesStrip.tsx`): 3 mini-cards horizontales debajo del waveform que muestran **Energía**, **Pitch** y **Claridad** moviéndose en tiempo real con cada callback de Meyda. Bars con `transition-all duration-100`. El `startMeydaCapture` ahora acepta un `onFrame` opcional (no rompe usos previos). El frame se guarda en un ref y se vuelca a React state cada 80 ms — así Meyda corre a su ritmo (~43 fps) y el render no se sobrecarga.
-2. **Mini-gráfico de evolución** (`components/EvolutionChart.tsx`): Recharts LineChart con 5 puntos (4 históricos mockeados + el actual real) y 3 líneas (Mental cyan, Respiratoria emerald, Cognitiva amber). Tooltip con styling dark, legend, dots con activeDot. Aparece después de las 3 cards de scores.
-3. **Card de Insights cruzados** (`components/CrossInsightsCard.tsx`): borde gradient cyan→emerald, ícono Sparkles, lista de 1-3 observaciones que cruzan dos dimensiones. El schema de OpenAI ahora incluye `cross_insights: string[]` como required (strict mode). El system prompt pide observaciones tipo "el patrón de pausas combinado con monotonía vocal sugiere atención a tu carga cognitiva". **Validado con curl**: el modelo devuelve 2-3 strings coherentes con las features enviadas.
-4. **Header meta del análisis** (`ResultMetaStrip` inline en page.tsx): muestra fecha + hora del análisis (`new Date()` capturado al recibir el resultado), duración real grabada (`features.duration_seconds`) y modelo usado ("Procesado por GPT-4o + Whisper + Meyda"). Estilo discreto, debajo del subtítulo.
-5. **Botón "Usar audio de demo"** (link sobrio en idle screen): seguro de vida del pitch. `captureMode = "demo"` corre el flujo completo con un archivo `public/demo-audio.mp3`. Meyda analiza vía `MediaElementAudioSourceNode`, Whisper transcribe el blob fetcheado, OpenAI genera reporte. El audio suena por los parlantes mientras corre el análisis (`source.connect(audioCtx.destination)`).
+1. **Live indicators during recording** (`components/LiveFeaturesStrip.tsx`): 3 horizontal mini-cards below the waveform showing **Energy**, **Pitch** and **Clarity** moving in real time with each Meyda callback. Bars with `transition-all duration-100`. `startMeydaCapture` now accepts an optional `onFrame` (doesn't break prior callers). The frame is stored in a ref and flushed to React state every 80 ms — so Meyda runs at its own pace (~43 fps) and the render doesn't overload.
+2. **Mini evolution chart** (`components/EvolutionChart.tsx`): Recharts LineChart with 5 points (4 mocked historical + the real current one) and 3 lines (Mental cyan, Respiratory emerald, Cognitive amber). Dark-styled tooltip, legend, dots with activeDot. Appears below the 3 score cards.
+3. **Cross Insights card** (`components/CrossInsightsCard.tsx`): cyan→emerald gradient border, Sparkles icon, list of 1-3 observations that cross two dimensions. The OpenAI schema now includes `cross_insights: string[]` as required (strict mode). The system prompt asks for observations like "the pause pattern combined with vocal monotony suggests attention to your cognitive load". **Validated with curl**: the model returns 2-3 strings coherent with the features sent.
+4. **Analysis meta header** (`ResultMetaStrip` inline in page.tsx): shows analysis date + time (`new Date()` captured when the result arrives), real recorded duration (`features.duration_seconds`), and the model used ("Processed by GPT-4o + Whisper + Meyda"). Discreet style, under the subtitle.
+5. **"Use demo audio" button** (sober link on idle screen): pitch life-saver. `captureMode = "demo"` runs the full flow with a `public/demo-audio.mp3` file. Meyda analyzes via `MediaElementAudioSourceNode`, Whisper transcribes the fetched blob, OpenAI generates the report. The audio plays through the speakers while the analysis runs (`source.connect(audioCtx.destination)`).
 
-### Cómo activar el botón "audio de demo"
+### How to activate the "demo audio" button
 
-1. Subí un archivo `demo-audio.mp3` a la carpeta `public/` del proyecto:
+1. Upload a `demo-audio.mp3` file to the `public/` folder of the project:
    ```
    /home/junrod/Desktop/Echo/public/demo-audio.mp3
    ```
-2. Cualquier formato decodificable por el browser sirve (mp3, ogg, wav, m4a). El path en código es `/demo-audio.mp3` — si querés otro nombre, cambiá la constante `DEMO_AUDIO_PATH` en `app/page.tsx`.
-3. Recomendado: 30 segundos de voz humana en español para que Whisper transcriba algo coherente y los scores varíen.
-4. Si el archivo NO existe → al hacer click el flujo va a "mic-error" con mensaje claro: "No encontré el audio de demo en /demo-audio.mp3. Subí el archivo a /public."
+2. Any browser-decodable format works (mp3, ogg, wav, m4a). The path in code is `/demo-audio.mp3` — to use a different name, change the `DEMO_AUDIO_PATH` constant in `app/page.tsx`.
+3. Recommended: 30 seconds of human English voice so Whisper transcribes something coherent and the scores vary.
+4. If the file does NOT exist → clicking takes the flow to "mic-error" with a clear message: "Demo audio not found at /demo-audio.mp3. Upload the file to /public."
 
-### Schema OpenAI extendido
+### Extended OpenAI schema
 
-`cross_insights` agregado al ECHO_SCHEMA en `required` (strict mode lo exige). El system prompt agrega la regla específica para esa key. El frontend lee `result.cross_insights ?? []` con fallback graceful para perfiles guardados antiguos.
+`cross_insights` added to ECHO_SCHEMA under `required` (strict mode requires it). The system prompt adds the specific rule for that key. The frontend reads `result.cross_insights ?? []` with graceful fallback for older saved profiles.
 
-### Smoke tests verificados
+### Verified smoke tests
 
-- `GET /` → 200, 19 KB de HTML (vs 16 KB antes — extra UI)
-- `POST /api/analyze` → respuesta tiene keys `[mental_wellbeing, respiratory_voice, cognitive_performance, cross_insights]`. `cross_insights.length === 2`, primer insight: "El alto nivel de coherencia y riqueza lexical sugiere que estás en un estado mental óptimo..."
-- `POST /api/transcribe` y demás endpoints sin regresión (solo se agregaron features, nada se modificó destructivamente).
+- `GET /` → 200, 19 KB of HTML (vs 16 KB before — extra UI)
+- `POST /api/analyze` → response has keys `[mental_wellbeing, respiratory_voice, cognitive_performance, cross_insights]`. `cross_insights.length === 2`, first insight: "The high coherence and lexical richness suggest you're in an optimal mental state..."
+- `POST /api/transcribe` and the other endpoints with no regressions (only features were added, nothing was modified destructively).
 
-### Riesgos y notas
+### Risks and notes
 
-- **localStorage de perfiles guardados anteriores**: si Junior guardó un perfil ANTES de este update, no tiene `cross_insights`. La card simplemente no se renderiza para ese perfil (returns null si array vacío). Comparación side-by-side sigue funcionando.
-- **Live indicators con stream sin sonido**: si la pestaña compartida no está reproduciendo nada, los 3 bars se quedan en 0. No es bug, es señal — comunica al jurado "no llega audio, reintentá".
-- **Recharts es ~110 KB minified**. Aceptable para un demo.
-- **`MediaElementAudioSourceNode`**: si conectás el mismo `audio` element a destination Y a Meyda, suena por los parlantes mientras Meyda lo lee. Bonus dramático para el demo en vivo.
+- **localStorage of older saved profiles**: if Junior saved a profile BEFORE this update, it has no `cross_insights`. The card simply does not render for that profile (returns null on empty array). Side-by-side comparison keeps working.
+- **Live indicators with a silent stream**: if the shared tab isn't playing anything, the 3 bars stay at 0. Not a bug, it's a signal — it tells the judge "no audio coming through, try again".
+- **Recharts is ~110 KB minified**. Acceptable for a demo.
+- **`MediaElementAudioSourceNode`**: if you connect the same `audio` element to destination AND to Meyda, it plays through the speakers while Meyda reads it. Dramatic bonus for the live demo.
 
 ---
 
-## Estado anterior (FASE 3 — KILLER DEMO MODE)
+## Previous state (PHASE 3 — KILLER DEMO MODE)
 
-**LISTO.** Captura de audio del sistema (tab compartido) + mic, transcripción con Whisper, y comparación side-by-side de perfiles guardados.
+**DONE.** System audio capture (shared tab) + mic, Whisper transcription, and side-by-side comparison of saved profiles.
 
-### Lo nuevo
+### What's new
 
-- **`/api/transcribe`** route con OpenAI Whisper (`whisper-1`, `language: "es"`). Recibe FormData con campo `audio`, devuelve `{ transcript: string }`. Probado con curl: 200 con audio real, 400 sin audio, 500 sin key.
-- **Modo demo en idle screen**: dos botones —
-  - **Primario:** "Hablar 30 segundos" (mic only, Web Speech API → instantáneo)
-  - **Secundario:** "Capturar audio compartido + mic" (`getDisplayMedia` + mix + Whisper)
-- **Captura de tab audio**: usa `navigator.mediaDevices.getDisplayMedia({ audio: true, video: true })`. Chrome muestra el diálogo de "compartir pantalla", el usuario tilda **"Compartir audio de pestaña"** y elige la pestaña (Meet, Zoom Web, YouTube, etc). El video track se descarta inmediatamente — solo nos interesa audio.
-- **Mezcla de streams**: tab audio + mic se mezclan en un `GainNode` de Web Audio. Meyda lee de la mezcla. Un `MediaStreamAudioDestinationNode` exporta el mix a un nuevo `MediaStream` que se graba con `MediaRecorder` para Whisper.
-- **Whisper en lugar de Web Speech**: en modo demo, Web Speech NO se inicia (solo escucharía tu mic). El blob completo del MediaRecorder se manda a `/api/transcribe` después de los 30s.
-- **Pasos de "Analizando..." extendidos** en modo demo: agrega "Transcribiendo con Whisper..." entre el procesamiento de audio y la extracción.
-- **Recálculo de features con transcript real**: en modo demo, las features se computan DESPUÉS de tener el transcript de Whisper, así `speech_rate` y `lexical_richness` salen exactos.
-- **Perfil guardado en localStorage**: botón "Guardar como referencia" en pantalla de resultado. Pide un label (default "Doctora" en modo demo, "Mi perfil" en mic). Persiste `{ label, result, features, transcript, savedAt }`.
-- **Comparación side-by-side**: si hay perfil guardado, aparece botón "Comparar con [label]". Renderiza dos sets de 3 cards en grid de 2 columnas (xl:grid-cols-2), cada uno con su label arriba.
-- **Indicador de perfil guardado en idle**: card cyan con el label + botón de papelera para borrarlo.
+- **`/api/transcribe`** route with OpenAI Whisper (`whisper-1`, `language: "en"`). Receives FormData with `audio` field, returns `{ transcript: string }`. Tested with curl: 200 with real audio, 400 without audio, 500 without key.
+- **Demo mode on idle screen**: two buttons —
+  - **Primary:** "Speak for 30 seconds" (mic only, Web Speech API → instant)
+  - **Secondary:** "Capture shared audio + mic" (`getDisplayMedia` + mix + Whisper)
+- **Tab audio capture**: uses `navigator.mediaDevices.getDisplayMedia({ audio: true, video: true })`. Chrome shows the "share screen" dialog, the user ticks **"Share tab audio"** and picks the tab (Meet, Zoom Web, YouTube, etc). The video track is discarded immediately — we only care about audio.
+- **Stream mixing**: tab audio + mic mixed in a Web Audio `GainNode`. Meyda reads the mix. A `MediaStreamAudioDestinationNode` exports the mix as a new `MediaStream` recorded by `MediaRecorder` for Whisper.
+- **Whisper instead of Web Speech**: in demo mode, Web Speech does NOT start (it would only listen to your mic). The full MediaRecorder blob is sent to `/api/transcribe` after the 30s.
+- **Extended "Analyzing..." steps** in demo mode: adds "Transcribing with Whisper..." between audio processing and extraction.
+- **Recompute features with real transcript**: in demo mode, features are computed AFTER having the Whisper transcript, so `speech_rate` and `lexical_richness` come out accurate.
+- **Profile saved in localStorage**: "Save as reference" button on the result screen. Prompts for a label (default "Doctor" in demo mode, "My profile" in mic). Persists `{ label, result, features, transcript, savedAt }`.
+- **Side-by-side comparison**: if there's a saved profile, a "Compare with [label]" button appears. Renders two sets of 3 cards in a 2-column grid (xl:grid-cols-2), each with its label on top.
+- **Saved profile indicator on idle**: cyan card with the label + trash button to delete it.
 
-### El flujo del pitch killer
+### The killer pitch flow
 
-1. Antes del pitch (5 min antes): grabás 30s con "Hablar 30 segundos" → "Guardar como referencia" → label "Junior".
-2. Empieza el pitch en Meet, compartís pantalla.
-3. Mostrás Echo, abrís el flujo, click en **"Capturar audio compartido + mic"**.
-4. Chrome abre el diálogo. **CRÍTICO**: tildá **"Compartir audio de pestaña"**, elegí la pestaña de Meet, click "Compartir".
-5. Pedile a la doctora-jurado que hable 30s sobre cualquier cosa de su día.
-6. Echo captura su voz vía la pestaña de Meet (calidad codec, no acústica).
-7. Whisper transcribe (3-5s), Meyda extrae features, OpenAI genera reporte.
-8. Aparecen 3 cards con sus scores y la transcripción de lo que ella dijo.
-9. Click **"Comparar con Junior"** → 6 cards en pantalla, dos perfiles distintos.
-10. "Echo distingue dos voces en 30 segundos cada una. Esto es lo que vendría a una EPS o a RRHH."
+1. Before the pitch (5 min before): record 30s with "Speak for 30 seconds" → "Save as reference" → label "Junior".
+2. The pitch starts on Meet, you share your screen.
+3. You show Echo, open the flow, click **"Capture shared audio + mic"**.
+4. Chrome opens the dialog. **CRITICAL**: tick **"Share tab audio"**, pick the Meet tab, click "Share".
+5. Ask the doctor-judge to talk 30s about anything in her day.
+6. Echo captures her voice via the Meet tab (codec quality, not acoustic).
+7. Whisper transcribes (3-5s), Meyda extracts features, OpenAI generates the report.
+8. 3 cards appear with her scores and the transcript of what she said.
+9. Click **"Compare with Junior"** → 6 cards on screen, two distinct profiles.
+10. "Echo distinguishes two voices in 30 seconds each. This is what would come to an EPS or to HR."
 
-### Riesgos del demo (LEER ANTES DE EMPEZAR)
+### Demo risks (READ BEFORE STARTING)
 
-- **Tildá "Compartir audio de pestaña"**. Si lo olvidás, no llega audio del sistema y obtenemos error "No marcaste 'Compartir audio'... volvé a intentarlo y tildá la opción." (mensaje específico). Practicá la secuencia 2 veces antes del pitch.
-- **Compartí la pestaña correcta**: la pestaña que elijas en el diálogo es la que provee el audio. Si tu Meet está en una pestaña y compartís otra, no llega su voz. **Compartí la pestaña de Meet.**
-- **getDisplayMedia requiere user gesture**: ya está, el botón lo dispara.
-- **Whisper agrega ~5s de latencia**. La pantalla "Analizando..." con 4 steps lo cubre visualmente.
-- **macOS / Linux con Wayland**: en algunos casos el sistema niega `getDisplayMedia`. Si pasa, el mic mode solo sigue funcionando.
-- **Si Whisper falla** (rate limit, key, etc): pantalla `analyze-error` con "Reintentar análisis". Las features ya están guardadas, no hay que regrabar.
+- **Tick "Share tab audio"**. If you forget, no system audio comes through and we get the error "You didn't tick 'Share audio'... try again and check the option." (specific message). Practice the sequence 2 times before the pitch.
+- **Share the right tab**: the tab you pick in the dialog is the one that provides the audio. If your Meet is in one tab and you share another, her voice doesn't come through. **Share the Meet tab.**
+- **getDisplayMedia requires a user gesture**: already handled, the button triggers it.
+- **Whisper adds ~5s of latency**. The "Analyzing..." screen with 4 steps covers it visually.
+- **macOS / Linux with Wayland**: in some cases the system denies `getDisplayMedia`. If it happens, mic-only mode keeps working.
+- **If Whisper fails** (rate limit, key, etc): `analyze-error` screen with "Retry analysis". Features are already saved, no need to re-record.
 
-### Nuevos endpoints / archivos
+### New endpoints / files
 
 ```
 app/api/transcribe/route.ts   # NEW — Whisper proxy
 app/page.tsx                   # rewrite: 2 modes, save/compare
 ```
 
-`page.tsx` ahora tiene `CaptureMode = "mic" | "shared"`. Las funciones core (`handleStart`, `finishRecording`, `runAnalyze`) ramifican según modo.
+`page.tsx` now has `CaptureMode = "mic" | "shared"`. Core functions (`handleStart`, `finishRecording`, `runAnalyze`) branch on mode.
 
-### Cómo verificar end-to-end
+### How to verify end-to-end
 
 ```bash
 npm run dev   # http://localhost:3000
 ```
 
-**Test mic mode (rápido):**
-1. Click "Hablar 30 segundos"
-2. Concedé mic
-3. Hablá 30s
-4. Resultado en ~3-5s
+**Test mic mode (fast):**
+1. Click "Speak for 30 seconds"
+2. Grant mic
+3. Speak for 30s
+4. Result in ~3-5s
 
 **Test demo mode:**
-1. Abrí YouTube en otra pestaña, ponete un video con voz en español sin tocar play todavía
-2. Click "Capturar audio compartido + mic"
-3. Chrome muestra dialog → "Pestaña" → elegí YouTube → tildá "Compartir audio de pestaña" → "Compartir"
-4. Inmediatamente reproducí el video en YouTube
-5. Echo captura + Whisper transcribe + reporta
-6. La transcripción debería mostrar lo que dijo el video, no lo que dijiste tú
+1. Open YouTube in another tab, queue up a video with English voice without hitting play yet
+2. Click "Capture shared audio + mic"
+3. Chrome shows the dialog → "Tab" → pick YouTube → tick "Share tab audio" → "Share"
+4. Immediately play the YouTube video
+5. Echo captures + Whisper transcribes + reports
+6. The transcript should show what the video said, not what you said
 
-**Test comparación:**
-1. Después del primer reporte, "Guardar como referencia"
-2. "Volver a empezar"
-3. Otro reporte
-4. "Comparar con [label]"
+**Test comparison:**
+1. After the first report, "Save as reference"
+2. "Start over"
+3. Another report
+4. "Compare with [label]"
 
-### Smoke tests verificados (curl)
+### Verified smoke tests (curl)
 
-- `GET /` → 200, página renderiza con ambos botones
-- `POST /api/transcribe` sin audio → 400 con error claro
-- `POST /api/transcribe` con WebM real (440 Hz tone, 2s) → 200 con transcript field
-- `POST /api/analyze` con features completas → 200 con JSON estructurado válido
-
----
-
-## Estado anterior (FASE 2.5 — UPGRADE A MEYDA)
-
-**LISTO.** Features acústicas extraídas con Meyda real. El cálculo manual queda como fallback.
-
-### Lo que cambió en este upgrade
-
-- **Meyda 5.x** instalado. Reemplaza el sampling manual de RMS por `Meyda.createMeydaAnalyzer` con bufferSize 1024.
-- Features extraídas frame a frame: `rms`, `zcr`, `spectralCentroid`, `spectralFlatness`, `spectralRolloff`, `perceptualSpread`, `perceptualSharpness`, `loudness`, `energy`.
-- `AcousticFeatures` extendido con campos espectrales y perceptuales nuevos (ver `lib/types.ts`). El payload que se manda a OpenAI ahora trae: `spectral_centroid_mean`, `spectral_centroid_std`, `spectral_flatness_mean`, `spectral_rolloff_mean`, `perceptual_spread_mean`, `perceptual_sharpness_mean`, `zcr_mean`, `lexical_richness`, además de los anteriores.
-- **`pitch_variability_aprox` ahora es real**: `std(spectralCentroid) / mean(spectralCentroid)` — variabilidad espectral relativa, mucho mejor proxy de prosodia que el `energy_std × 4` del fallback.
-- **`shimmer_aprox` ahora es real**: `std(rms) / mean(rms)` calculado sobre frames de Meyda (bufferSize 1024 a ~44.1 kHz = ~23 ms por frame, granularidad académica).
-- **`lexical_richness`** = `unique_words / total_words` calculado en cliente desde la transcripción.
-- **Provenance**: cada `AcousticFeatures` lleva `source: "meyda" | "manual"`. Los Popovers muestran un badge `Meyda` o `fallback` para que el jurado vea de dónde salen los números.
-- **Fallback automático**: si `startMeydaCapture` falla (browser sin ScriptProcessor, error de import, etc.), automáticamente cae al sampling manual con `AnalyserNode + getByteTimeDomainData` cada 100ms. No rompe el flujo.
-- **Popovers diferenciados por categoría**:
-  - **Mental**: variabilidad F0, ratio pausas, shimmer, velocidad
-  - **Respiratoria**: spectral flatness, spectral rolloff, energy mean, duración
-  - **Cognitiva**: velocidad, riqueza léxica, ratio pausas, spectral centroid
-- **System prompt actualizado** con reglas que mencionan los nombres reales de las features Meyda. Validado con curl: features altas en estrés → indicators "high", pitch_variability bajo → depression_risk "moderate" con sugerencia de derivación.
-
-### Cómo verificar que Meyda está corriendo (no fallback)
-
-1. Abre DevTools → Console antes de grabar.
-2. Si Meyda falla, verás `console.warn("Meyda failed to initialize, falling back: ...")`.
-3. Después de obtener resultado, abre el Popover de cualquier card. Arriba a la derecha hay un badge:
-   - **`Meyda`** (cyan) → Meyda corrió
-   - **`fallback`** (amber) → cayó al manual
-4. Si está en fallback, los campos espectrales (`spectral_flatness`, `spectral_rolloff`) saldrán en `0` — visible en el Popover de "Salud respiratoria".
-
-### Por qué deberías ver más variación con Meyda
-
-Antes (fallback manual), `pitch_variability_aprox` se aproximaba como `energy_std × 4` — solo capturaba inestabilidad de volumen, no de tono real. Ahora viene de la varianza del centroide espectral, que SÍ se mueve con el tono real (cantar una nota plana vs hablar con entonación → centroide cambia mucho).
-
-Resultado esperado: hablar muy plano y monótono (lectura robótica) bajará `pitch_variability_aprox` por debajo de 0.1 → activa la regla "prosodia plana → marcador de bajo ánimo" → `depression_risk` sube a `mild` o `moderate`. Hablar con entonación normal lo mantiene minimal.
+- `GET /` → 200, page renders with both buttons
+- `POST /api/transcribe` with no audio → 400 with clear error
+- `POST /api/transcribe` with a real WebM (440 Hz tone, 2s) → 200 with transcript field
+- `POST /api/analyze` with complete features → 200 with valid structured JSON
 
 ---
 
-## Estado base (FASE 2 — INTEGRACIÓN REAL)
+## Previous state (PHASE 2.5 — MEYDA UPGRADE)
 
-**LISTO.** Flujo end-to-end con LLM real, features reales del browser y transcripción.
+**DONE.** Acoustic features extracted with real Meyda. Manual computation remains as fallback.
 
-### Lo que cambió respecto a Fase 1
+### What changed in this upgrade
 
-- **Provider: OpenAI** (no Anthropic). Modelo `gpt-4o-2024-08-06` con `response_format: { type: "json_schema", strict: true }`. La respuesta es JSON válido garantizado por el modelo, sin parsing defensivo ni retries.
-- **Features reales** desde `AudioContext + AnalyserNode` (fftSize 2048). Muestreo de RMS cada 100 ms durante la grabación.
-- **Web Speech API real** (`webkitSpeechRecognition`) en `es-ES`, continuous + interim. Acumulamos solo los `result.isFinal`.
-- **Tooltips clickeables** en cada card con `@radix-ui/react-popover`: muestran las 5 features reales del usuario + texto clínico hardcodeado por categoría.
-- **Transcript visible** en pantalla de resultado, en card sobria debajo de los 3 scores. Si el browser no soporta Web Speech, se muestra warning amber-500.
-- **Retry sin regrabar**: en `analyze-error` el state retiene `features` y `transcript`, así "Reintentar análisis" reusa la captura anterior.
-- **Analyzing steps**: 3 pasos progresivos cambian cada 700 ms en la pantalla de espera.
+- **Meyda 5.x** installed. Replaces the manual RMS sampling with `Meyda.createMeydaAnalyzer` and bufferSize 1024.
+- Features extracted frame by frame: `rms`, `zcr`, `spectralCentroid`, `spectralFlatness`, `spectralRolloff`, `perceptualSpread`, `perceptualSharpness`, `loudness`, `energy`.
+- `AcousticFeatures` extended with new spectral and perceptual fields (see `lib/types.ts`). The payload sent to OpenAI now carries: `spectral_centroid_mean`, `spectral_centroid_std`, `spectral_flatness_mean`, `spectral_rolloff_mean`, `perceptual_spread_mean`, `perceptual_sharpness_mean`, `zcr_mean`, `lexical_richness`, in addition to the previous ones.
+- **`pitch_variability_aprox` is now real**: `std(spectralCentroid) / mean(spectralCentroid)` — relative spectral variability, much better proxy for prosody than the `energy_std × 4` of the fallback.
+- **`shimmer_aprox` is now real**: `std(rms) / mean(rms)` computed over Meyda frames (bufferSize 1024 at ~44.1 kHz = ~23 ms per frame, academic granularity).
+- **`lexical_richness`** = `unique_words / total_words` computed on the client from the transcript.
+- **Provenance**: each `AcousticFeatures` carries `source: "meyda" | "manual"`. Popovers show a `Meyda` or `fallback` badge so the judge sees where the numbers come from.
+- **Automatic fallback**: if `startMeydaCapture` fails (browser without ScriptProcessor, import error, etc.), it automatically falls back to manual sampling with `AnalyserNode + getByteTimeDomainData` every 100ms. Doesn't break the flow.
+- **Category-specific popovers**:
+  - **Mental**: F0 variability, pause ratio, shimmer, speed
+  - **Respiratory**: spectral flatness, spectral rolloff, energy mean, duration
+  - **Cognitive**: speed, lexical richness, pause ratio, spectral centroid
+- **System prompt updated** with rules that mention the real names of the Meyda features. Validated with curl: high features under stress → indicators "high", low pitch_variability → depression_risk "moderate" with a referral suggestion.
 
-### Cálculo de features (cliente)
+### How to verify that Meyda is running (not the fallback)
 
-En `lib/audioFeatures.ts`:
+1. Open DevTools → Console before recording.
+2. If Meyda fails, you'll see `console.warn("Meyda failed to initialize, falling back: ...")`.
+3. After getting a result, open the Popover on any card. Upper right there's a badge:
+   - **`Meyda`** (cyan) → Meyda ran
+   - **`fallback`** (amber) → fell back to manual
+4. If you're in fallback, the spectral fields (`spectral_flatness`, `spectral_rolloff`) will come back as `0` — visible in the "Respiratory health" popover.
 
-| Feature | Cómo se calcula |
+### Why you should see more variation with Meyda
+
+Before (manual fallback), `pitch_variability_aprox` was approximated as `energy_std × 4` — it only captured volume instability, not real pitch. Now it comes from the spectral centroid variance, which DOES move with real pitch (singing a flat note vs speaking with intonation → centroid changes a lot).
+
+Expected result: speaking very flat and monotone (robotic reading) will pull `pitch_variability_aprox` below 0.1 → activates the "flat prosody → low mood marker" rule → `depression_risk` rises to `mild` or `moderate`. Speaking with normal intonation keeps it minimal.
+
+---
+
+## Base state (PHASE 2 — REAL INTEGRATION)
+
+**DONE.** End-to-end flow with real LLM, real browser features, and transcription.
+
+### What changed from Phase 1
+
+- **Provider: OpenAI** (not Anthropic). Model `gpt-4o-2024-08-06` with `response_format: { type: "json_schema", strict: true }`. The response is JSON guaranteed by the model — no defensive parsing or retries.
+- **Real features** from `AudioContext + AnalyserNode` (fftSize 2048). RMS sampling every 100 ms during recording.
+- **Real Web Speech API** (`webkitSpeechRecognition`) in `en-US`, continuous + interim. We only accumulate `result.isFinal`.
+- **Clickable tooltips** on each card with `@radix-ui/react-popover`: show the 5 real user features + clinical text hardcoded by category.
+- **Visible transcript** on the result screen, in a sober card below the 3 scores. If the browser doesn't support Web Speech, an amber-500 warning is shown.
+- **Retry without re-recording**: on `analyze-error`, the state keeps `features` and `transcript`, so "Retry analysis" reuses the previous capture.
+- **Analyzing steps**: 3 progressive steps change every 700 ms on the waiting screen.
+
+### Feature computation (client)
+
+In `lib/audioFeatures.ts`:
+
+| Feature | How it's computed |
 |---|---|
-| `energy_mean` | promedio de RMS por frame |
-| `energy_std` | desviación estándar de RMS por frame |
-| `pause_ratio` | % frames con RMS < (energy_mean × 0.3) |
-| `duration_seconds` | `performance.now()` real al iniciar/parar |
+| `energy_mean` | average RMS per frame |
+| `energy_std` | standard deviation of RMS per frame |
+| `pause_ratio` | % frames with RMS < (energy_mean × 0.3) |
+| `duration_seconds` | real `performance.now()` at start/stop |
 | `shimmer_aprox` | `clamp(energy_std / max(energy_mean, 0.001), 0.01, 0.15)` |
 | `pitch_variability_aprox` | `clamp(energy_std × 4, 0.05, 0.5)` |
-| `speech_rate` | `palabras_transcript / duration_seconds` |
+| `speech_rate` | `transcript_words / duration_seconds` |
 
-Los 4 primeros son medidos. Los 3 últimos están **derivados** de los reales — no son random. Si Junior habla muy bajito o muy fuerte, los valores derivados también cambian.
+The first 4 are measured. The last 3 are **derived** from the real ones — not random. If Junior speaks very softly or very loudly, the derived values also change.
 
 ### API route
 
 `app/api/analyze/route.ts`:
 
-- POST recibe `{ features, transcript }`
-- Llama a OpenAI con SYSTEM_PROMPT + ECHO_SCHEMA strict
-- Devuelve el JSON parseado o `{ error }` con status apropiado
-- Manejo: 401 (key inválida), 429 (rate limit), 400 (body malo), 500 (sin key o error genérico)
+- POST receives `{ features, transcript }`
+- Calls OpenAI with SYSTEM_PROMPT + strict ECHO_SCHEMA
+- Returns parsed JSON or `{ error }` with the right status
+- Handling: 401 (invalid key), 429 (rate limit), 400 (bad body), 500 (no key or generic error)
 
-Probado con curl real: `POST /api/analyze` con un payload de prueba devuelve 200 en ~3.8 s y JSON conforme al schema.
+Tested with real curl: `POST /api/analyze` with a test payload returns 200 in ~3.8 s and JSON conforming to the schema.
 
-## Decisiones técnicas tomadas en Fase 2
+## Technical decisions taken in Phase 2
 
-1. **Lógica de captura inline en `page.tsx`** en vez de hook custom: es solo un componente que la consume, no compensa la indirección bajo presión de tiempo.
-2. **MediaRecorder se mantiene aunque no usamos el blob**: nos da el "estado de grabación" de Chrome (LED del mic) y futuro-compatibilidad para enviar audio al backend si quisiéramos.
-3. **`performance.now()` para duración real**: clave si el usuario aprieta "Detener ahora" antes de los 30 s.
-4. **`continuous: true` en Web Speech**: en sesiones largas Chrome a veces lo corta y dispara `onend`. Nos quedamos con lo que se acumuló hasta ahí.
-5. **Status separados `mic-error` vs `analyze-error`**: distinto UX. El primero requiere regrabar, el segundo permite reintentar con los datos ya capturados.
-6. **Estados `low/moderate/high` mapeados a colores**: emerald (low/minimal), cyan (mild), amber (moderate), rose (high/elevated). Mismo mapeo se aplica en pills y en color del score grande.
+1. **Capture logic inline in `page.tsx`** instead of a custom hook: only one component consumes it — the indirection doesn't pay off under time pressure.
+2. **MediaRecorder kept even though we don't use the blob**: it gives us Chrome's "recording state" (mic LED) and forward compatibility to send audio to the backend if we wanted to.
+3. **`performance.now()` for real duration**: key if the user hits "Stop now" before 30 s.
+4. **`continuous: true` on Web Speech**: in long sessions Chrome sometimes cuts it and fires `onend`. We keep what was accumulated up to that point.
+5. **Separate `mic-error` vs `analyze-error` statuses**: different UX. The first requires re-recording, the second allows retry with already-captured data.
+6. **`low/moderate/high` states mapped to colors**: emerald (low/minimal), cyan (mild), amber (moderate), rose (high/elevated). Same mapping applied to pills and to the large score color.
 
-## Comandos clave
+## Key commands
 
 ```bash
 cd /home/junrod/Desktop/Echo
@@ -387,40 +387,40 @@ npm run dev
 ```
 
 ```bash
-# Smoke test del endpoint sin grabar:
+# Endpoint smoke test without recording:
 curl -X POST http://localhost:3000/api/analyze \
   -H "Content-Type: application/json" \
-  -d '{"features":{"duration_seconds":25,"energy_mean":0.05,"energy_std":0.02,"pause_ratio":0.18,"shimmer_aprox":0.04,"pitch_variability_aprox":0.15,"speech_rate":2.4},"transcript":"hoy estuve en una reunión larga, me sentí bien aunque algo cansado"}'
+  -d '{"features":{"duration_seconds":25,"energy_mean":0.05,"energy_std":0.02,"pause_ratio":0.18,"shimmer_aprox":0.04,"pitch_variability_aprox":0.15,"speech_rate":2.4},"transcript":"today I had a long meeting, I felt fine although a bit tired"}'
 ```
 
-## Variables de entorno
+## Environment variables
 
 ```bash
 # .env.local
 OPENAI_API_KEY=sk-...
 ```
 
-Sin esta key, el endpoint devuelve 500 con mensaje claro. El frontend lo muestra en `analyze-error` con botón "Reintentar análisis".
+Without this key, the endpoint returns 500 with a clear message. The frontend shows it in `analyze-error` with a "Retry analysis" button.
 
-## Cómo probar end-to-end (lo que vale para el demo)
+## How to test end-to-end (what counts for the demo)
 
-1. `npm run dev`, abrir `http://localhost:3000` en Chrome.
-2. Click "Hablar 30 segundos" → conceder permiso de mic.
-3. Hablar mientras corre el countdown. Las palabras dichas aparecen en gris debajo del waveform en tiempo real (Web Speech).
-4. Esperar 30 s o tocar "Detener ahora".
-5. Pantalla "Analizando" recorre 3 steps.
-6. 3 cards con scores reales del modelo + indicadores (Estrés/Fatiga/Ánimo) + 3 acciones recomendadas.
-7. Click en el ícono Info de cualquier card → Popover con las features acústicas reales + lógica clínica.
-8. Bloque "Lo que dijiste" debajo con la transcripción completa.
+1. `npm run dev`, open `http://localhost:3000` in Chrome.
+2. Click "Speak for 30 seconds" → grant mic permission.
+3. Speak while the countdown runs. Spoken words appear in gray below the waveform in real time (Web Speech).
+4. Wait 30 s or hit "Stop now".
+5. "Analyzing" screen walks through 3 steps.
+6. 3 cards with real model scores + indicators (Stress/Fatigue/Mood) + 3 recommended actions.
+7. Click the Info icon on any card → Popover with the real acoustic features + clinical rationale.
+8. "What you said" block below with the full transcript.
 
-### Qué decir al micrófono para ver variación clara
+### What to say into the mic to see clear variation
 
-- **Voz baja, pausada, monótona, frases negativas** ("hoy estuve cansado, no me siento bien, todo está pesado, nada me motiva..."): debería bajar el score mental_wellbeing y subir indicators.depression_risk a `mild` o `moderate`. `pause_ratio` alto, `pitch_variability_aprox` bajo.
-- **Voz energética, rápida, frases positivas** ("estoy emocionado por el pitch, las cosas están saliendo bien, el equipo está alineado"): debería subir scores en general, indicators bajos.
-- **Voz muy rápida sin pausas y discurso entrecortado**: puede subir stress a `moderate/high`.
-- **Audio de 5-10 s**: el modelo te devuelve scores cerca de 50 con summary indicando "duración limitada" — comportamiento correcto del system prompt.
+- **Low, slow, monotone voice, negative phrases** ("I'm tired today, I don't feel good, everything feels heavy, nothing motivates me..."): should lower mental_wellbeing and push indicators.depression_risk to `mild` or `moderate`. High `pause_ratio`, low `pitch_variability_aprox`.
+- **Energetic, fast voice, positive phrases** ("I'm excited for the pitch, things are going well, the team is aligned"): should raise scores overall, low indicators.
+- **Very fast voice with no pauses and choppy speech**: can raise stress to `moderate/high`.
+- **5-10 s audio**: the model returns scores near 50 with a summary noting "limited duration" — correct behavior per the system prompt.
 
-## Estructura del proyecto (actualizada)
+## Project structure (updated)
 
 ```
 Echo/
@@ -438,37 +438,37 @@ Echo/
 │   │   ├── progress.tsx
 │   │   └── popover.tsx           # Radix Popover wrapper
 │   ├── Waveform.tsx
-│   └── ResultCards.tsx           # ahora recibe `features` + tiene los 3 Popover
+│   └── ResultCards.tsx           # now takes `features` + has the 3 Popovers
 ├── lib/
 │   ├── utils.ts
 │   ├── types.ts
 │   ├── audioFeatures.ts          # computeRmsFromTimeDomain, computeFeatures
-│   ├── speechRecognition.ts      # wrapper webkitSpeechRecognition
-│   └── mockResult.ts             # legacy de Fase 1, ya no se usa
+│   ├── speechRecognition.ts      # webkitSpeechRecognition wrapper
+│   └── mockResult.ts             # legacy from Phase 1, no longer used
 └── package.json
 ```
 
-`mockResult.ts` quedó huérfano. Lo dejamos como referencia hasta Fase 4 por si el deploy a Vercel falla y hay que rehabilitar fallback.
+`mockResult.ts` is orphaned. Left as reference until Phase 4 in case Vercel deploy fails and we need to re-enable the fallback.
 
-## Pendientes para FASE 3 (3:00 PM – 4:30 PM)
+## Pending for PHASE 3 (3:00 PM – 4:30 PM)
 
-- [ ] Mini-gráfico de evolución con Recharts (4 puntos mock) abajo de las cards
-- [ ] Botón secundario "Usar audio de demo" (backup para el pitch si el mic del venue falla)
-- [ ] Polish mobile (que las 3 cards se apilen bien en pantalla angosta — ya está con `lg:grid-cols-3`, validar visualmente)
-- [ ] Pulir copy del header / hero
+- [ ] Mini evolution chart with Recharts (4 mock points) below the cards
+- [ ] Secondary "Use demo audio" button (pitch backup in case the venue's mic fails)
+- [ ] Mobile polish (the 3 cards should stack well on a narrow screen — already there with `lg:grid-cols-3`, validate visually)
+- [ ] Polish header / hero copy
 
-## Pendientes para FASE 4 (4:30 PM – 5:30 PM)
+## Pending for PHASE 4 (4:30 PM – 5:30 PM)
 
-- [ ] Deploy Vercel
-- [ ] `OPENAI_API_KEY` en Vercel env vars (Production)
-- [ ] Smoke test sobre la URL de prod
-- [ ] Probar en al menos 2 navegadores (Chrome y Safari del jurado por si acaso — Safari no tiene Web Speech, validar fallback)
+- [ ] Deploy to Vercel
+- [ ] `OPENAI_API_KEY` in Vercel env vars (Production)
+- [ ] Smoke test on the prod URL
+- [ ] Test on at least 2 browsers (Chrome and Safari for the judge just in case — Safari doesn't have Web Speech, validate the fallback)
 
-## Riesgos conocidos / cosas a saber para el pitch
+## Known risks / things to know for the pitch
 
-- **Web Speech API no funciona en Firefox** ni en algunos Safari. El warning amber se muestra y los scores se calculan solo desde features acústicas. Si el jurado usa Chrome/Edge, OK.
-- **Permisos de mic requieren https o localhost**. Vercel da https, OK.
-- **OpenAI structured outputs**: el modelo CUMPLE el schema strict, no hay riesgo de JSON malformado. Único error posible es 401/429 — están manejados con retry sin regrabar.
-- **Latencia**: la llamada a OpenAI tarda ~3-5 s en el smoke test. La pantalla "Analizando" con 3 steps cubre eso visualmente.
-- **Meyda usa ScriptProcessorNode** (deprecated pero soportado en Chrome). Si en Safari moderno se rompe, el fallback manual entra automáticamente — la app no se cae.
-- **Si la médica pregunta cómo medimos shimmer/jitter realmente**: ahora `shimmer_aprox` y `pitch_variability_aprox` se calculan sobre frames de Meyda (bufferSize 1024 ≈ 23 ms a 44.1 kHz). Sigue siendo proxy, no shimmer canónico de Praat. La respuesta honesta: "Meyda nos da espectro y RMS frame a frame; calculamos varianza relativa como proxy. Para clínico real iríamos a Praat o algoritmos como YIN/RAPT para F0 puro. La detección de pausas, velocidad del habla y riqueza léxica sí son medidas directas."
+- **Web Speech API doesn't work in Firefox** nor in some Safari builds. The amber warning is shown and the scores are computed from acoustic features alone. If the judge uses Chrome/Edge, OK.
+- **Mic permissions require https or localhost**. Vercel provides https, OK.
+- **OpenAI structured outputs**: the model RESPECTS the strict schema, no risk of malformed JSON. The only possible errors are 401/429 — handled with retry without re-recording.
+- **Latency**: the OpenAI call takes ~3-5 s in the smoke test. The "Analyzing" screen with 3 steps covers that visually.
+- **Meyda uses ScriptProcessorNode** (deprecated but supported in Chrome). If it breaks in modern Safari, the manual fallback kicks in automatically — the app doesn't crash.
+- **If the doctor asks how we really measure shimmer/jitter**: `shimmer_aprox` and `pitch_variability_aprox` are now computed over Meyda frames (bufferSize 1024 ≈ 23 ms at 44.1 kHz). It's still a proxy, not Praat's canonical shimmer. The honest answer: "Meyda gives us spectrum and RMS frame by frame; we compute relative variance as a proxy. For real clinical use we'd move to Praat or to algorithms like YIN/RAPT for pure F0. The detection of pauses, speech rate and lexical richness are direct measures."
