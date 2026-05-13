@@ -2,56 +2,56 @@
 
 # Echo
 
-**Screening de salud por voz en 30 segundos.**
+**Health screening from 30 seconds of voice.**
 
-Bienestar mental, salud respiratoria y desempeño cognitivo — sin hardware, sin cuestionarios, sin descargas.
+Mental wellbeing, respiratory health, and cognitive performance — no hardware, no questionnaires, no downloads.
 
-[**▶ Probar el demo**](https://echo-screening.vercel.app) · [Cómo funciona](#cómo-funciona) · [Evidencia clínica](#evidencia-clínica) · [Honestidad](#honestidad)
+[**▶ Try the demo**](https://echo-screening.vercel.app) · [How it works](#how-it-works) · [Clinical evidence](#clinical-evidence) · [Honesty](#honesty)
 
 </div>
 
 ---
 
-## El problema
+## The problem most platforms ignore
 
-La OMS estima que en países de ingreso medio el **75% de los casos de depresión pasan sin detectar**. El instrumento clínico estándar para tamizaje (PHQ-9) requiere que la persona reconozca y reporte sus síntomas — antes de tener data objetiva que respalde la consulta. Para muchos, ese es el primer muro.
+The WHO estimates that **75% of depression cases in middle-income countries go undetected**. The gold-standard screening tool (PHQ-9) assumes the patient already knows they're unwell, has the words to describe it, and is willing to write it down. For most people, that's the wall that keeps them out of the consultation in the first place.
 
-Echo opera **antes** de la consulta. 30 segundos de voz, doce biomarcadores acústicos, tres scores accionables. Cuando los indicadores escalan, el output mismo recomienda derivación a un profesional.
+Echo operates *before* that wall. Thirty seconds of voice. Twelve acoustic biomarkers. Three actionable scores. When the indicators climb, the report itself recommends a referral.
 
-## En 30 segundos
+## How a session feels
 
-1. Hablás 30 segundos sobre cualquier cosa.
-2. Echo extrae **12 features acústicas** en tiempo real con [Meyda](https://meyda.js.org/), 100% en el navegador.
-3. La transcripción aparece en vivo vía Web Speech API; cuando capturás también audio del sistema (videollamada, podcast), [Whisper](https://platform.openai.com/docs/guides/speech-to-text) toma el relevo.
-4. **GPT-5-mini** con structured outputs interpreta features + transcripción contra umbrales clínicos publicados.
-5. Tres scores con justificación visible — y un **Modo clínico** que abre las 12 features con sus bandas de normalidad y referencias.
+1. You speak for 30 seconds about anything — your day, your week, what's on your mind.
+2. Echo extracts **12 acoustic features in real time** with [Meyda](https://meyda.js.org/), 100% in the browser.
+3. The transcript appears live via the Web Speech API; when system audio is shared (video call, podcast), [Whisper](https://platform.openai.com/docs/guides/speech-to-text) takes over.
+4. **GPT-5-mini** with a strict JSON Schema interprets the features + transcript against published clinical thresholds.
+5. Three scores with visible justification — plus a **Clinical mode** that exposes all 12 features with their normality bands and source references.
 
-[`echo-screening.vercel.app`](https://echo-screening.vercel.app) — Chrome o Edge desktop.
+[`echo-screening.vercel.app`](https://echo-screening.vercel.app) — Chrome or Edge on desktop.
 
-## Por qué construí esto
+## Why I built this
 
-Tengo un amigo cercano con fobia social — ansiedad social. Lo acompaño cada vez que va al hospital. Es ahí donde vi el problema real: la mayoría no llega nunca al primer contacto. No porque no quieran ayuda. Porque el primer contacto es caro, intimidante, lento, y exige reconocer que algo está mal antes de tener algo objetivo que lo respalde.
+A close friend of mine has social phobia. I go with him to every hospital visit. That's where the real problem becomes obvious: the people who need help the most rarely reach the first appointment. Not because they don't want it. Because the first contact is expensive, intimidating, slow — and it asks the patient to recognize something is wrong before they have anything objective to point to.
 
-Echo no reemplaza al médico. Activa la derivación antes de que la persona pueda articular qué le pasa.
+Echo isn't a replacement for the doctor. It's the nudge that gets someone *through the door* before they can articulate what they're feeling.
 
-## Evidencia clínica
+## Clinical evidence
 
-Los biomarcadores que Echo mide no son inventados. Vienen de tres líneas de investigación pública, citables:
+The biomarkers Echo measures aren't speculative. They come from three lines of public, citable research:
 
-| Dimensión | Marcadores | Origen |
+| Dimension | Markers | Source |
 |---|---|---|
-| **Bienestar mental** | jitter, shimmer, prosodia plana, ratio de pausas | Quatieri et al., MIT Lincoln Lab — *INTERSPEECH 2012*. La depresión altera el control motor laríngeo vía cambios en ganglios basales antes de que aparezcan síntomas visibles. |
-| **Salud respiratoria** | shimmer, claridad espectral, fonación | Sonde Health — validación con 1.2M de muestras de voz. *Frontiers in Psychiatry, 2024.* |
-| **Desempeño cognitivo** | speech rate, riqueza léxica, ratio de pausas | MIT CSAIL con la cohorte Framingham. La fluidez verbal cae antes que los síntomas de memoria visibles en deterioro cognitivo. |
+| **Mental wellbeing** | jitter, shimmer, flat prosody, pause ratio | Quatieri et al., MIT Lincoln Lab — *INTERSPEECH 2012*. Depression alters laryngeal motor control through basal ganglia changes — before any visible symptoms appear. |
+| **Respiratory health** | shimmer, spectral clarity, phonation | Sonde Health — validation on 1.2M voice samples, *Frontiers in Psychiatry, 2024*. |
+| **Cognitive performance** | speech rate, lexical richness, pause ratio | MIT CSAIL with the Framingham cohort. Verbal fluency declines before the memory symptoms of mild cognitive impairment become visible. |
 
-Echo aterriza esa investigación en producto. No la inventa.
+Echo turns that research into product. It doesn't invent it.
 
-## Cómo funciona
+## How it works
 
 ```
 [Browser]
-  ├─ getUserMedia ─────────── micrófono
-  └─ getDisplayMedia (opt) ── audio del sistema (videollamada, podcast)
+  ├─ getUserMedia ─────────── microphone
+  └─ getDisplayMedia (opt) ── system audio (video call, podcast)
                 │
                 ▼
         AudioContext + Meyda 5.x
@@ -69,86 +69,86 @@ Echo aterriza esa investigación en producto. No la inventa.
                                                 │
                                           GPT-5-mini
                                           structured outputs
-                                          (JSON Schema strict)
+                                          (strict JSON Schema)
                                                 │
                                                 ▼
-                       [Frontend renderiza]
-                          ├─ 3 scores con indicadores
-                          ├─ Insights cruzados
-                          ├─ Modo clínico (12 features + bandas)
-                          ├─ Evolución temporal
-                          ├─ Comparación side-by-side
+                       [Frontend renders]
+                          ├─ 3 scores with indicators
+                          ├─ Cross insights
+                          ├─ Clinical mode (12 features + bands)
+                          ├─ Temporal evolution
+                          ├─ Side-by-side comparison
                           └─ Audio replay
 ```
 
 ### Stack
 
 - **Frontend**: Next.js 16 (App Router), TypeScript, Tailwind v4, shadcn/ui, Recharts
-- **DSP en navegador**: [Meyda 5.x](https://meyda.js.org/) — RMS, ZCR, spectral centroid/flatness/rolloff, perceptual sharpness/spread, loudness, energy
-- **Speech-to-text**: Web Speech API para live transcript, Whisper para audio del sistema
-- **AI**: OpenAI GPT-5-mini con structured outputs (JSON Schema strict)
+- **In-browser DSP**: [Meyda 5.x](https://meyda.js.org/) — RMS, ZCR, spectral centroid/flatness/rolloff, perceptual sharpness/spread, loudness, energy
+- **Speech-to-text**: Web Speech API for the live transcript, Whisper for system audio
+- **AI**: OpenAI GPT-5-mini with structured outputs (strict JSON Schema)
 - **Deploy**: Vercel
 
-## Privacidad
+## Privacy
 
-- El **audio crudo no se persiste** en backend.
-- Las features acústicas se computan **100% en el cliente** con Meyda.
-- Lo que viaja al servidor: el blob para transcripción puntual con Whisper, las features numéricas y la transcripción de texto.
-- No hay base de datos. No hay sesión persistente. Cada análisis es efímero.
-- Para producción regulada (HIPAA / GDPR / Habeas Data Colombia) hace falta cifrado end-to-end y BAA con el proveedor de IA — está en el roadmap.
+- **Raw audio is never persisted on the backend.**
+- Acoustic features are computed **100% on the client** with Meyda.
+- What travels to the server: the blob for one-off Whisper transcription, the numeric features, and the text transcript.
+- No database. No persistent session. Each analysis is ephemeral.
+- For regulated production (HIPAA / GDPR / Habeas Data Colombia), end-to-end encryption and a BAA with the AI provider are required — that's on the roadmap, not in this demo.
 
-## Honestidad
+## Honesty
 
-Cosas que conviene saber antes de juzgar el demo:
+Worth knowing before you judge the demo:
 
-- **El gráfico de evolución (5 días) muestra datos simulados**. Lo dejé visible a propósito para comunicar la visión de uso recurrente: Echo es longitudinal, no one-shot. La alerta clínica relevante es el delta entre baseline y mediciones siguientes, no el valor absoluto del día.
-- **No hay validación clínica formal todavía.** Las features y los umbrales vienen de literatura. La validación contra cohortes reales es la siguiente fase del producto.
-- **Echo es screening, no diagnóstico.** Cuando los indicadores escalan a `moderate` o `elevated`, el output recomienda derivación a un profesional. Nunca sustituye una consulta.
-- **Construido en aproximadamente 10 horas** durante un hackathon. La pipeline es real y auditable en este repositorio.
+- **The evolution chart (5 days) shows simulated data.** I left it visible on purpose, to communicate the recurring-use vision: Echo is longitudinal, not one-shot. The clinically meaningful signal is the *delta* between baseline and follow-up — not any single value.
+- **No formal clinical validation yet.** The features and thresholds come from the literature. Validation against real cohorts is the next phase, not this one.
+- **Echo is screening, not diagnosis.** When indicators escalate to `moderate` or `elevated`, the report itself recommends referral to a professional. It never replaces a consultation.
+- **Built in roughly 10 hours** during a hackathon. The pipeline is real and auditable in this repository.
 
-## Modelo de negocio
+## Business model
 
-| Canal | Quién paga | Por qué |
+| Channel | Who pays | Why |
 |---|---|---|
-| **B2C** | Usuario final (freemium) | Auto-screening en navegador; deriva a profesional si las señales lo ameritan. |
-| **B2B clínico** | Clínicas, EPS, aseguradoras | Médico activa Echo durante la consulta como biomarcador objetivo complementario. |
-| **B2B corporativo** | RRHH de empresas grandes | Programa de bienestar — detección temprana de burnout y carga cognitiva en empleados. |
+| **B2C** | End user (freemium) | In-browser self-screening; refers out to a professional when the signals warrant it. |
+| **B2B clinical** | Clinics, EPS, insurers | The doctor activates Echo during the consultation as a complementary objective biomarker. |
+| **B2B corporate** | HR at large companies | Wellbeing program — early detection of burnout and cognitive load in employees. |
 
-Mercado objetivo inicial: Latinoamérica. Una EPS gasta órdenes de magnitud más en hospitalizaciones por depresión no diagnosticada que en un screening vocal escalado.
+Initial target market: Latin America. An EPS spends orders of magnitude more on hospitalizations for undiagnosed depression than on a scaled vocal screening would ever cost.
 
 ## Roadmap
 
-- **Producto**: marcadores específicos validados — fatiga vocal, Parkinson temprano, deterioro cognitivo leve.
-- **Modelo**: fine-tuning sobre [DAIC-WOZ](https://dcapswoz.ict.usc.edu/) (dataset académico estándar para depresión) más data propia de pilotos clínicos.
-- **Distribución**: integración con WhatsApp Business, portales de EPS y apps de wellness corporativo. Cero descarga, cero fricción.
-- **Compliance**: registro como Software as Medical Device clase A (screening, no diagnóstico) — INVIMA Colombia, FDA 510(k) Estados Unidos.
+- **Product**: validated condition-specific markers — vocal fatigue, early Parkinson's, mild cognitive impairment.
+- **Model**: fine-tuning over [DAIC-WOZ](https://dcapswoz.ict.usc.edu/) (the academic standard dataset for depression) plus proprietary data from clinical pilots.
+- **Distribution**: integration with WhatsApp Business, EPS portals, and corporate wellness apps. Zero downloads, zero friction.
+- **Compliance**: registration as Software as a Medical Device class A (screening, not diagnosis) — INVIMA Colombia, FDA 510(k) United States.
 
-## Correr localmente
+## Run it locally
 
 ```bash
 git clone https://github.com/isjunrod/echo.git
 cd echo
 npm install
 
-# OPENAI_API_KEY es la única variable requerida.
+# OPENAI_API_KEY is the only required variable.
 echo "OPENAI_API_KEY=sk-..." > .env.local
 
 npm run dev
 # → http://localhost:3000
 ```
 
-Probado en Chrome 124+ y Edge 124+ en macOS, Linux y Windows. Safari requiere fallback (Web Speech API limitada).
+Tested in Chrome 124+ and Edge 124+ on macOS, Linux, and Windows. Safari requires the fallback (Web Speech API is limited).
 
-## Licencia
+## License
 
-MIT. Usá el código. La marca "Echo" y la propuesta clínica son del autor.
+MIT. Use the code. The "Echo" brand and the clinical proposition belong to the author.
 
 ---
 
 <div align="center">
 
-Hecho por [Junior Rodriguez](https://github.com/isjunrod) en el hackathon de Salud y Optimización Humana — abril 2026.
+Built by [Junior Rodriguez](https://github.com/isjunrod) at the Health & Human Optimization Hackathon — April 2026.
 
-[Demo en vivo](https://echo-screening.vercel.app) · [Reportar un issue](https://github.com/isjunrod/echo/issues)
+[Live demo](https://echo-screening.vercel.app) · [Report an issue](https://github.com/isjunrod/echo/issues)
 
 </div>
