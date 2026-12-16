@@ -126,7 +126,7 @@ Initial target market: Latin America. An EPS spends orders of magnitude more on 
 ## Run it locally
 
 ```bash
-git clone https://github.com/isjunrod/echo.git
+git clone https://github.com/hidech/echo.git
 cd echo
 npm install
 
@@ -147,8 +147,8 @@ MIT. Use the code. The "Echo" brand and the clinical proposition belong to the a
 
 <div align="center">
 
-Built by [Junior Rodriguez](https://github.com/isjunrod) at the Health & Human Optimization Hackathon — April 2026.
+Built by [Hidetochi](https://github.com/hidech) at the Health & Human Optimization Hackathon — April 2026.
 
-[Live demo](https://echo-screening.vercel.app) · [Report an issue](https://github.com/isjunrod/echo/issues)
+[Live demo](https://echo-screening.vercel.app) · [Report an issue](https://github.com/hidech/echo/issues)
 
 </div>
